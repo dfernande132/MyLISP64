@@ -1,0 +1,70 @@
+#include <string.h>
+#include "lexer.h"
+#include "parser.h"
+#include "entrada_multilinea.h"
+
+/* Unicos buffers de este tipo en todo el proyecto -- antes repl.c
+   (Buffer+entrada) y load.c (loadbuf+linea_leida) tenian cada uno su
+   propia pareja de MAXLEN+1 bytes. Nunca estan en uso a la vez: LOAD
+   siempre termina su propio bucle de acumulacion antes de devolver el
+   control al bucle del REPL (aunque (LOAD "x") se invoque desde dentro
+   de una expresion del REPL, para entonces el acumulador del REPL ya
+   ha terminado su trabajo y esta vacio). */
+static char buffer_generico[MAXLEN + 1] = "";
+static char entrada_generica[MAXLEN + 1];
+
+int LeerExpresionCompleta(LectorLinea leer, ComandoDeLinea comando,
+                           AnuncioLectura anunciar,
+                           ReportarErrorLongitud reportar_error) {
+    static int abierto;
+
+    buffer_generico[0] = '\0';
+    abierto = 0;
+
+    for (;;) {
+        if (anunciar) anunciar(buffer_generico[0] != '\0');
+
+        if (!leer(entrada_generica, MAXLEN)) {
+            return 0;   /* EOF real */
+        }
+
+        if (buffer_generico[0] == '\0' && comando) {
+            int cual = comando(entrada_generica);
+            if (cual == 1) {
+                return -1;          /* BYE */
+            }
+            if (cual == 2) {
+                continue;           /* ya atendido (HELP): otra linea */
+            }
+        }
+
+        if (buffer_generico[0] == '\0') {
+            if ((int)strlen(entrada_generica) > MAXLEN) {
+                if (reportar_error) reportar_error();
+                continue;
+            }
+            strcpy(buffer_generico, entrada_generica);
+        } else {
+            if ((int)strlen(buffer_generico) + 1 + (int)strlen(entrada_generica) > MAXLEN) {
+                if (reportar_error) reportar_error();
+                buffer_generico[0] = '\0';
+                abierto = 0;
+                continue;
+            }
+            strcat(buffer_generico, " ");
+            strcat(buffer_generico, entrada_generica);
+        }
+
+        abierto += ContarParentesis(entrada_generica);
+
+        if (abierto <= 0) {
+            abierto = 0;
+            if (buffer_generico[0] != '\0') {
+                SetLine(buffer_generico);
+                buffer_generico[0] = '\0';
+                return 1;
+            }
+            buffer_generico[0] = '\0';
+        }
+    }
+}

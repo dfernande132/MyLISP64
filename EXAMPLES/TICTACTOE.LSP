@@ -1,0 +1,302 @@
+; ============================================
+; TRES EN RAYA VS LA MAQUINA - PARA MYLISP
+; CREADO CON CLAUDE IA 
+; ERES EL JUGADOR 1 (X), LA MAQUINA ES EL 2 (O).
+; SIN NUMEROS ALEATORIOS: LA MAQUINA JUEGA CON
+; ESTRATEGIA (GANAR > BLOQUEAR > CENTRO >
+; ESQUINA > BORDE).
+; POSICIONES:  1 2 3
+;              4 5 6
+;              7 8 9
+; CARGAR CON: (LOAD "TICTACTOE.LSP")
+;
+; COMO SE JUEGA:
+; (MOVER P)   ->  JUGAS EN LA POSICION P,
+;                LA MAQUINA RESPONDE SOLA
+; (RESET)     -> EMPEZAR OTRA VEZ DE NUEVO.
+; ============================================
+
+; --- ELEMENTO EN LA POSICION K (EMPIEZA EN 1) ---
+(DEFUN ELEM (K LST)
+  (IF (= K 1)
+      (CAR LST)
+      (ELEM (- K 1) (CDR LST))))
+
+; --- DEVUELVE UN TABLERO NUEVO CON V EN LA POSICION K ---
+(DEFUN PON (K V LST)
+  (IF (= K 1)
+      (CONS V (CDR LST))
+      (CONS (CAR LST) (PON (- K 1) V (CDR LST)))))
+
+; --- SIMBOLO PARA MOSTRAR SEGUN EL VALOR ---
+(DEFUN SIMB (V)
+  (COND
+    ((= V 1) "X")
+    ((= V 2) "O")
+    (T "-")))
+
+; --- IMPRIME UNA FILA DE 3 (POSICIONES P,P+1,P+2) ---
+(DEFUN FILATR (LST P)
+  (PROGN
+    (DISPLAY (SIMB (ELEM P LST)))
+    (DISPLAY " ")
+    (DISPLAY (SIMB (ELEM (+ P 1) LST)))
+    (DISPLAY " ")
+    (DISPLAY (SIMB (ELEM (+ P 2) LST)))
+    (NEWLINE)))
+
+; --- IMPRIME EL TABLERO COMPLETO ---
+(DEFUN TABLA (LST)
+  (PROGN
+    (FILATR LST 1)
+    (FILATR LST 4)
+    (FILATR LST 7)))
+
+; --- LINEA DE 3 EN RAYA IGUALES Y NO VACIAS? ---
+(DEFUN LINEA3 (LST A B C)
+  (AND (= (ELEM A LST) (ELEM B LST))
+       (AND (= (ELEM B LST) (ELEM C LST))
+            (NOT (= (ELEM A LST) 0)))))
+
+; --- VERSION QUE RECIBE UNA TERNA (LISTA DE 3) ---
+(DEFUN LINEA3T (LST TRI)
+  (LINEA3 LST (CAR TRI) (CAR (CDR TRI)) (CAR (CDR (CDR TRI)))))
+
+; --- LAS 8 LINEAS GANADORAS POSIBLES ---
+(DEFUN LINEAS ()
+  '((1 2 3) (4 5 6) (7 8 9)
+    (1 4 7) (2 5 8) (3 6 9)
+    (1 5 9) (3 5 7)))
+
+; --- RECORRE LAS LINEAS BUSCANDO UNA GANADORA ---
+(DEFUN CHKLIN (LST LNS)
+  (IF (ATOM LNS)
+      NIL
+      (IF (LINEA3T LST (CAR LNS))
+          T
+          (CHKLIN LST (CDR LNS)))))
+
+; --- HAY ALGUN GANADOR EN EL TABLERO? ---
+(DEFUN GANO (LST)
+  (CHKLIN LST (LINEAS)))
+
+; --- EL TABLERO ESTA LLENO? (PARA EMPATE) ---
+(DEFUN LLENO (LST)
+  (IF (ATOM LST)
+      T
+      (IF (= (CAR LST) 0)
+          NIL
+          (LLENO (CDR LST)))))
+
+; --- LA CASILLA P YA ESTA OCUPADA? ---
+(DEFUN OCUPADA (LST P)
+  (NOT (= (ELEM P LST) 0)))
+
+(DEFUN LIBRE (LST P)
+  (NOT (OCUPADA LST P)))
+
+; --- REVISA UNA LINEA: SI 2 SON DE J Y 1 VACIA, DEVUELVE ESA ---
+(DEFUN CHKFILA (LST J A B C)
+  (COND
+    ((AND (= (ELEM A LST) J) (AND (= (ELEM B LST) J) (= (ELEM C LST) 0))) C)
+    ((AND (= (ELEM A LST) J) (AND (= (ELEM C LST) J) (= (ELEM B LST) 0))) B)
+    ((AND (= (ELEM B LST) J) (AND (= (ELEM C LST) J) (= (ELEM A LST) 0))) A)
+    (T 0)))
+
+; --- RECORRE LAS LINEAS BUSCANDO UNA JUGADA DE J ---
+(DEFUN BUSCAF (LST J LNS)
+  (IF (ATOM LNS)
+      0
+      (BUSCAF2 LST J LNS)))
+
+(DEFUN BUSCAF2 (LST J LNS)
+  (LET ((TRI (CAR LNS)))
+    (LET ((R (CHKFILA LST J (CAR TRI) (CAR (CDR TRI)) (CAR (CDR (CDR TRI))))))
+      (COND
+        ((NOT (= R 0)) R)
+        (T (BUSCAF LST J (CDR LNS)))))))
+
+; --- POSICION DONDE LA MAQUINA GANARIA YA (0 SI NINGUNA) ---
+(DEFUN GANAMOV (LST)
+  (BUSCAF LST 2 (LINEAS)))
+
+; --- POSICION DONDE HAY QUE BLOQUEAR AL HUMANO ---
+(DEFUN BLOQMOV (LST)
+  (BUSCAF LST 1 (LINEAS)))
+
+; --- PRIMERA POSICION LIBRE DE UNA LISTA DE CANDIDATAS ---
+(DEFUN PRIMLIB (LST LNS)
+  (IF (ATOM LNS)
+      0
+      (IF (LIBRE LST (CAR LNS))
+          (CAR LNS)
+          (PRIMLIB LST (CDR LNS)))))
+
+(DEFUN ESQUINAS ()
+  '(1 3 7 9))
+
+(DEFUN BORDES ()
+  '(2 4 6 8))
+
+; --- ESTRATEGIA DE LA MAQUINA, EN PASOS CHICOS ---
+(DEFUN IAMOV4 (LST)
+  (LET ((ESQ (PRIMLIB LST (ESQUINAS))))
+    (COND
+      ((NOT (= ESQ 0)) ESQ)
+      (T (PRIMLIB LST (BORDES))))))
+
+(DEFUN IAMOV3 (LST)
+  (COND
+    ((LIBRE LST 5) 5)
+    (T (IAMOV4 LST))))
+
+(DEFUN IAMOV2 (LST)
+  (LET ((BLOQ (BLOQMOV LST)))
+    (COND
+      ((NOT (= BLOQ 0)) BLOQ)
+      (T (IAMOV3 LST)))))
+
+(DEFUN IAMOV (LST)
+  (LET ((GANA (GANAMOV LST)))
+    (COND
+      ((NOT (= GANA 0)) GANA)
+      (T (IAMOV2 LST)))))
+
+; --- MENSAJES, CADA UNO EN SU PROPIA FUNCION CHICA ---
+(DEFUN MSGOCUP (LST)
+  (PROGN
+    (DISPLAY "Casilla ocupada, elegi otra")
+    (NEWLINE)))
+
+(DEFUN MSGGANO (NUEVO J)
+  (PROGN
+    (TABLA NUEVO)
+    (DISPLAY "Jugador ")
+    (DISPLAY J)
+    (DISPLAY " GANO!")
+    (NEWLINE)))
+
+(DEFUN MSGEMP (NUEVO)
+  (PROGN
+    (TABLA NUEVO)
+    (DISPLAY "EMPATE!")
+    (NEWLINE)))
+
+(DEFUN MSGTURNO ()
+  (PROGN
+    (TABLA TABLERO)
+    (DISPLAY "Tu turno (X)")
+    (NEWLINE)))
+
+; --- TABLERO VACIO ---
+(DEFUN INICIO ()
+  '(0 0 0 0 0 0 0 0 0))
+
+; --- VARIABLE GLOBAL CON EL TABLERO ACTUAL ---
+(DEFINE TABLERO (INICIO))
+
+; --- CONTADOR DE TURNOS, PARA LIMPIAR MEMORIA SOLO ---
+(DEFINE TURNO 0)
+
+(DEFUN INCTURNO ()
+  (DEFINE TURNO (+ TURNO 1)))
+
+(DEFUN TOCALIMP ()
+  (= (MOD TURNO 2) 0))
+
+(DEFUN LIMPIASI ()
+  (COND
+    ((TOCALIMP) (CLEAN))
+    (T NIL)))
+
+; --- REINICIAR LA PARTIDA ---
+(DEFUN RESET ()
+  (PROGN
+    (DEFINE TABLERO (INICIO))
+    (DEFINE TURNO 0)))
+
+; --- TURNO DE LA MAQUINA, DESPUES DEL TUYO ---
+(DEFUN TURNOMAQ ()
+  (PROGN
+    (DEFINE TABLERO (PON (IAMOV TABLERO) 2 TABLERO))
+    (TURNM2)))
+
+(DEFUN TURNM2 ()
+  (COND
+    ((GANO TABLERO) (MSGGANO TABLERO 2))
+    ((LLENO TABLERO) (MSGEMP TABLERO))
+    (T (MSGTURNO))))
+
+; --- TU TURNO, REVISA SI SEGUIS VOS O PASA A LA MAQUINA ---
+(DEFUN TURNH2 ()
+  (COND
+    ((GANO TABLERO) (MSGGANO TABLERO 1))
+    ((LLENO TABLERO) (MSGEMP TABLERO))
+    (T (TURNOMAQ))))
+
+(DEFUN TURNOHUM (P)
+  (PROGN
+    (DEFINE TABLERO (PON P 1 TABLERO))
+    (TURNH2)))
+
+; --- FUNCION PRINCIPAL: MOVER POSICION ---
+(DEFUN MOVER (P)
+  (COND
+    ((OCUPADA TABLERO P) (MSGOCUP TABLERO))
+    (T (MOVER2 P))))
+
+(DEFUN MOVER2 (P)
+  (PROGN
+    (INCTURNO)
+    (TURNOHUM P)
+    (LIMPIASI)))
+
+; --- PANTALLA DE BIENVENIDA---
+(DEFUN TITULO ()
+  (PROGN
+    (DISPLAY "*********************")
+    (NEWLINE)
+    (DISPLAY "*   TRES EN RAYA    *")
+    (NEWLINE)
+    (DISPLAY "*   vs la maquina   *")
+    (NEWLINE)
+    (DISPLAY "*********************")
+    (NEWLINE)))
+
+(DEFUN AYUDA1 ()
+  (PROGN
+    (DISPLAY "Posiciones del tablero:")
+    (NEWLINE)
+    (DISPLAY "  1 2 3")
+    (NEWLINE)))
+
+(DEFUN AYUDA2 ()
+  (PROGN
+    (DISPLAY "  4 5 6")
+    (NEWLINE)
+    (DISPLAY "  7 8 9")
+    (NEWLINE)))
+
+(DEFUN AYUDA3 ()
+  (PROGN
+    (DISPLAY "Jugar: (mover posicion)")
+    (NEWLINE)
+    (DISPLAY "Ejemplo: (mover 5)")
+    (NEWLINE)))
+
+(DEFUN AYUDA4 ()
+  (PROGN
+    (DISPLAY "Reiniciar: (reset)")
+    (NEWLINE)))
+
+(DEFUN BIENVE ()
+  (PROGN
+    (TITULO)
+    (AYUDA1)
+    (AYUDA2)
+    (AYUDA3)
+    (AYUDA4)
+    (TABLA TABLERO)))
+
+; --- SE MUESTRA SOLA AL CARGAR EL ARCHIVO ---
+(BIENVE)
