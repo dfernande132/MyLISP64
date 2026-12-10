@@ -140,41 +140,52 @@ CellIdx ParseExpr(void) {
 }
 
 CellIdx ParseList(void) {
-    CellIdx first, rest;
+    CellIdx cabeza, cola, elem, nueva;
 
-    if (LastType == TOK_RPAREN) {
-        return NIL_CELL;
-    }
-    if (LastType == TOK_EOF || ErrorFlag) {
-        if (LastType == TOK_EOF && !ErrorFlag) {
-            mostrar_error(MSG_EXPRESION_INCOMPLETA);
-            ErrorFlag = 1;
+    /* Los elementos se recorren en un BUCLE, no recursando: una lista de
+     * 200 elementos cuesta un nivel de recursion, no 200. Lo que sube la
+     * profundidad es el ANIDAMIENTO. La lista se construye por la cola
+     * (cabeza/cola + SetCdr): sin recursion no hay "resto" ya construido
+     * al que pegar un Cons por delante.
+     *
+     * El GC no puede dispararse mientras se construye: solo corre ENTRE
+     * expresiones (main.c, load.c), asi que la lista a medias no necesita
+     * ser raiz de nada.
+     *
+     * Cada ParseExpr() se envuelve en su propio entrar_nivel()/
+     * salir_nivel(): es la "bajada de ParseExpr" que ya contaba la
+     * version recursiva. Los returns tempranos devuelven lo construido
+     * hasta ahi; ErrorFlag ya esta puesto y la expresion se descarta. */
+    cabeza = NIL_CELL;
+    cola   = NIL_CELL;
+
+    while (LastType != TOK_RPAREN) {
+        if (LastType == TOK_EOF || ErrorFlag) {
+            if (LastType == TOK_EOF && !ErrorFlag) {
+                mostrar_error(MSG_EXPRESION_INCOMPLETA);
+                ErrorFlag = 1;
+            }
+            return cabeza;
         }
-        return NIL_CELL;
-    }
 
-    /* Los DOS puntos de recursion de esta funcion se cuentan:
-     *   - ParseExpr() baja al elemento (y con el, a todo su
-     *     subarbol si es una lista),
-     *   - ParseList() encadena el resto de elementos.
-     * Contar solo el segundo era el error de la primera version: dejaba
-     * el anidamiento sin proteger, y un anidado de 60 colgaba la maquina en
-     * vez de dar error. Cada entrar_nivel() envuelve
-     * UNA llamada y tiene su salir_nivel() inmediatamente despues, asi
-     * que la cuenta no puede descuadrarse por los returns tempranos. */
-    if (!entrar_nivel()) {
-        return NIL_CELL;
-    }
-    first = ParseExpr();
-    salir_nivel();
+        if (!entrar_nivel()) {
+            return cabeza;
+        }
+        elem = ParseExpr();
+        salir_nivel();
 
-    if (!entrar_nivel()) {
-        return Cons(first, NIL_CELL);
+        nueva = Cons(elem, NIL_CELL);
+        if (HeapError) {
+            return cabeza;       /* Cons devolvio NIL: no enlazar */
+        }
+        if (cabeza == NIL_CELL) {
+            cabeza = nueva;      /* NIL es la celda 0: nunca es una cons */
+        } else {
+            SetCdr(cola, nueva);
+        }
+        cola = nueva;
     }
-    rest = ParseList();
-    salir_nivel();
-
-    return Cons(first, rest);
+    return cabeza;
 }
 
 int ContarParentesis(const char *s) {

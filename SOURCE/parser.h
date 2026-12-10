@@ -9,55 +9,66 @@
  * Construye las celdas del heap a partir de los tokens del lexer.
  *
  * GUARD DE PROFUNDIDAD. ParseExpr() y ParseList() son mutuamente
- * recursivas, y ParseList() se llama a si misma UNA VEZ POR ELEMENTO de
- * la lista (`rest = ParseList()` despues de `first = ParseExpr()`). O
- * sea que la profundidad de recursion de C no depende solo del
- * anidamiento de parentesis: crece tambien con la LONGITUD de cada
- * lista. La pila de HARDWARE del 6502 son 256 bytes fijos, sin guard y
- * sin aviso: al desbordarse pisa direcciones de retorno y el programa
- * salta a memoria basura. De ahi el contador de niveles.
+ * recursivas. ParseList() recorre los elementos de una lista en un BUCLE
+ * (desde la 1.1; hasta la 1.0 se llamaba a si misma una vez por
+ * elemento), asi que la profundidad de recursion de C depende SOLO del
+ * anidamiento de parentesis: una lista de 200 elementos cuesta lo mismo
+ * que una de 2. La pila de HARDWARE del 6502 son 256 bytes fijos, sin
+ * guard y sin aviso: al desbordarse pisa direcciones de retorno y el
+ * programa salta a memoria basura. De ahi el contador de niveles.
  *
- * MEDIDO sobre los programas LISP del proyecto, simulando el contador
- * tal como esta escrito (cuenta los dos puntos de recursion de
- * ParseList mas la bajada de ParseExpr):
+ * Cada unidad del contador corresponde a UN marco de llamada:
+ *   - '(' en ParseExpr: +1 (la llamada a ParseList),
+ *   - cada elemento en ParseList: +1 mientras dura ParseExpr(),
+ *   - una comilla: +1 (ParseExpr se llama a si misma).
+ * O sea, cada nivel de parentesis cuesta 2 unidades, en cualquier
+ * posicion de la lista.
  *
- *     TicTacToe.lsp  33      CAS.lsp        31      DERIVA.lsp  28
- *     SORT.lsp       25      BASIC.lsp      24      ORDEN.lsp   23
- *     test.lsp       23      REGRESS.lsp    21      PCAS.lsp    17
+ * CONTADOR SOBRE LOS PROGRAMAS DEL PROYECTO (simulado con un script que
+ * reproduce las reglas de arriba y las de la 1.0; NO medido en la
+ * maquina):
  *
- * Es decir: el programa mas exigente necesita 33 (CAS.LSP, el objetivo
- * del proyecto, 31). Un tope de 32 habria roto TicTacToe por un nivel.
+ *                    1.0 (recursivo)   1.1 (bucle)
+ *     TicTacToe.lsp       33              18
+ *     CAS.lsp             31              18
+ *     DERIVA.lsp          28              14
+ *     SORT.lsp            25              14
+ *     BASIC.lsp           24              12
+ *     ORDEN.lsp           23              12
+ *     REGRESS.lsp         23              10
+ *     PCAS.lsp            15               9
  *
- * TECHO REAL, medido en MEGA65 con Xemu (no re-medido en el C64; es el
- * limite de la pagina 1 del 6502, comun a ambas maquinas):
+ * En la 1.0 una lista plana de unos 54 elementos ya superaba el tope de
+ * 55 (el contador valia elementos + 2); en la 1.1 cuesta 3 niveles.
+ *
+ * TECHO REAL, medido en MEGA65 con Xemu con el parser de la 1.0 (no
+ * re-medido en el C64; es el limite de la pagina 1 del 6502, comun a
+ * ambas maquinas):
  *
  *     anidado 40 (contador  80) -> sobrevive
  *     anidado 50 (contador 100) -> CUELGA
  *
- * De ahi sale el numero: el contador tiene que quedarse entre los 33
- * que exige la carga real y los 80 que aguanta la maquina.
+ * Con el bucle cada unidad sigue siendo un marco de llamada, asi que se
+ * supone que el techo en unidades es el mismo, pero eso esta sin medir
+ * con el parser nuevo.
  *
- *     33  <---- 55 ----> 80
- *     |          |        |
- *     lo que     tope     ultimo valor
- *     pide       elegido  que sobrevive
- *     TicTacToe
+ * VALOR ACTUAL, 64: PROVISIONAL. Equivale a 32 niveles de parentesis,
+ * casi el doble de lo que necesita el programa mas exigente (18) y un 20%
+ * por debajo de los 80 que se sabe que sobreviven. Los 80 se midieron
+ * llamando a ParseExpr casi desde main(), y en uso real quien llama es
+ * load.c, con varios marcos mas apilados debajo. Hay que confirmarlo en
+ * el C64 con PDEEP.LSP y PDEEP2.LSP.
  *
- * 55 deja un 66% de margen por encima de lo que hace falta y un 31% por
- * debajo de lo que se sabe que aguanta. El margen inferior importa: los
- * 80 se midieron llamando a ParseExpr casi desde main(), y en uso real
- * quien llama es load.c, con varios marcos mas ya apilados debajo.
- *
- * Cada nivel cuesta ~8 bytes de cstack (308 bytes a profundidad 38,
+ * Cada unidad cuesta ~8 bytes de cstack (308 bytes a profundidad 38,
  * medido con PDEEP.LSP en MEGA65); el limite del parser NO es el cstack
  * sino la pagina 1 del 6502.
  *
- * SIGUE ABIERTO: un parser a 55 DENTRO de un eval profundo no esta
+ * SIGUE ABIERTO: un parser al tope DENTRO de un eval profundo no esta
  * medido.
  * ========================================================================= */
 
 /* Valor por DEFECTO de ParserTope -- ver el razonamiento de arriba. */
-#define PROFUNDIDAD_MAXIMA 55
+#define PROFUNDIDAD_MAXIMA 64
 
 /* El tope efectivo es una VARIABLE, no la constante. Cuesta dos bytes y
  * permite calibrar sin recompilar. */

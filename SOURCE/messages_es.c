@@ -1,7 +1,7 @@
 #include "messages.h"
 
 const char *MSG_TITULO        = "  Un interprete LISP para el C64";
-const char *MSG_VERSION       = "  Version 1.0 - C64 con REU";
+const char *MSG_VERSION       = "  Version 1.1 - C64 con REU";
 const char *MSG_COPYRIGHT     = "  Desarrollado en 2026 por dfsantos";
 const char *MSG_INSTRUCCIONES = "  Escribe una linea y pulsa RETURN.";
 const char *MSG_ESCRIBE_BYE   = "  Escribe BYE para salir.";

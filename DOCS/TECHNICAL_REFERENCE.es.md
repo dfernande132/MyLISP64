@@ -1,4 +1,4 @@
-# MyLISP64 v1.0 — Referencia técnica
+# MyLISP64 v1.1 — Referencia técnica
 
 Un intérprete de LISP para el **Commodore 64 con REU**, escrito en C y compilado con Calypsi (`cc6502`/`ln6502`).
 
@@ -65,7 +65,7 @@ Cada acceso a una celda del heap es una transferencia DMA. Para no hacer una por
 | caracteres por expresión | **500** | `ERR: expression too long`, la entrada se descarta |
 | enteros | ±2 147 483 647 | `ERR: overflow` (§4) |
 | `EVAL` anidado | **6** | `ERR: eval nested too deeply` (§13) |
-| paréntesis anidados | **55** | `ERR: expression too deeply nested` (§13) |
+| paréntesis anidados | **32** (contador 64) | `ERR: expression too deeply nested` (§13) |
 | tareas simultáneas (profundidad de recursión) | **4 096** | error de pila de tareas |
 
 Dos avisos que la práctica ha cobrado:
@@ -397,11 +397,11 @@ Tres recorridos consumen la pila de C, y los tres están acotados. Una pila insu
 
 | recorrido | límite | qué lo consume |
 |---|---|---|
-| parser | 55 | anidamiento de paréntesis (cuenta varios niveles por paréntesis) |
+| parser | 64 | anidamiento de paréntesis (cada nivel cuesta 2 unidades; la longitud de las listas no cuenta, desde la 1.1) |
 | impresor | 32 | anidamiento de la estructura que se imprime |
 | reentrada del evaluador | **6** | `(EVAL '(EVAL ...))` anidado, y `LOAD` |
 
-La pila de C es de **4 096 bytes** (`$C000-$CFFF`). **Los costes por nivel (parser ~8 B, impresor ~82 B, evaluador 713 B) se midieron en el MEGA65 y los topes se han heredado tal cual; no se han vuelto a medir en el C64.** Lo que sí se ha comprobado en el C64 es que el parser llega a su tope (55/55) y el evaluador al suyo (6/6) sin colgarse, y que el impresor llega a 31 de 32.
+La pila de C es de **4 096 bytes** (`$C000-$CFFF`). **Los costes por nivel (parser ~8 B, impresor ~82 B, evaluador 713 B) se midieron en el MEGA65 y los topes se han heredado tal cual; no se han vuelto a medir en el C64.** Lo que sí se comprobó en el C64 con la 1.0 es que el parser llegaba a su tope (55/55) y el evaluador al suyo (6/6) sin colgarse, y que el impresor llegaba a 31 de 32. En la 1.1 el tope del parser es 64 (el parser recorre las listas en un bucle, no recursivamente); se eligió por quedar ~20 % por debajo de los 80 que sobrevivieron en el MEGA65. Comprobado en el C64: `PDEEP` (32 niveles, contador 64/64) carga y devuelve 33; `PDEEP33` (33 niveles) da el error; y 32 niveles cargados desde dentro de 4 `EVAL` reentrados tampoco cuelga la máquina.
 
 La recursión de un programa LISP **no** está en esta tabla: vive en la pila de tareas de la REU, con 4 096 entradas.
 
@@ -412,13 +412,13 @@ La recursión de un programa LISP **no** está en esta tabla: vive en la pila de
 | heap | 66 % |
 | símbolos | 241 / 512 |
 | cadenas | 70 / 255 |
-| pico del parser | 55 / 55 |
+| pico del parser | 18 / 64 |
 | pico del impresor | 31 |
 | pico del evaluador | 6 / 6 |
 | pico de tareas | 128 / 4 096 |
 | ejecuciones del GC | 11 |
 
-**Todos los picos son máximos de SESIÓN**, no valores actuales, y solo `(NEW)` los reinicia. Los 55/55 y 6/6 salen de las pruebas de profundidad (`PDEEP`, `EV5`…), que fuerzan los topes a propósito.
+**Todos los picos son máximos de SESIÓN**, no valores actuales, y solo `(NEW)` los reinicia. El 64/64 y el 6/6 salen de las pruebas de profundidad (`PDEEP33`, `EV5`…), que fuerzan los topes a propósito.
 
 ### Pruebas de profundidad (comportamiento esperado, medido en el C64)
 
@@ -426,7 +426,7 @@ La recursión de un programa LISP **no** está en esta tabla: vive en la pila de
 |---|---|
 | `EV1`–`EV4` | correcto |
 | `EV5`–`EV7`, `EDEEP`, `WORST` | `ERR: eval nested too deeply` |
-| `PDEEP`, `PDEEP2` | `ERR: expression too deeply nested` |
+| `PDEEP33` | `ERR: expression too deeply nested` |
 | `PRDEEP` | correcto, pico del impresor 31/32 |
 | `CLEANSTRESS` | correcto |
 | `GUARD.LSP` | correcto (los cinco casos de `EVAL` profundo dan error y no se cuelga) |

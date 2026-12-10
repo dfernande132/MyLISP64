@@ -13,7 +13,7 @@ convenience, strict lexical scope, and type safety over silent coercion.
 `EXAMPLES/` is the same file, byte for byte, that runs on the QL, the Next and the MEGA65 — see
 [MyLISP-CAS](https://github.com/dfernande132/MyLISP-CAS).
 
-![MyLISP64 1.0 running on a C64](SCREENSHOT/banner.png)
+![MyLISP64 running on a C64](SCREENSHOT/banner.png)
 
 ---
 
@@ -197,6 +197,13 @@ was not measured, it says so.
 ---
 
 ## Changelog
+
+**v1.1** — the parser now walks list elements in a loop instead of recursing once per element, so
+the length of a list no longer counts against the nesting limit. In 1.0 any flat list of ~54 or more
+elements failed with `Expression too deeply nested`. The limit now counts 2 units per level of
+parentheses and is 64 (32 nested levels). Nothing that loaded in 1.0 stops loading. Checked on the
+machine itself: the regression battery, the new long-list tests and the depth tests, including the
+parser at its limit inside nested `EVAL`s.
 
 **v1.0** — first release for the Commodore 64. Complete interpreter: iterative evaluator, GC,
 exact rational arithmetic, `LOAD` from disk, `HELP`, and the `TURBO` command for the C64 Ultimate.

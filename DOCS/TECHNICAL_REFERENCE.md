@@ -1,4 +1,4 @@
-# MyLISP64 v1.0 — Technical Reference
+# MyLISP64 v1.1 — Technical Reference
 
 A LISP interpreter for the **Commodore 64 with a REU**, written in C and compiled with Calypsi (`cc6502`/`ln6502`).
 
@@ -65,7 +65,7 @@ Every access to a heap cell is a DMA transfer. To avoid one per access, there is
 | characters per expression | **500** | `ERR: expression too long`, the input is discarded |
 | integers | ±2,147,483,647 | `ERR: overflow` (§4) |
 | nested `EVAL` | **6** | `ERR: eval nested too deeply` (§13) |
-| nested parentheses | **55** | `ERR: expression too deeply nested` (§13) |
+| nested parentheses | **32** (counter 64) | `ERR: expression too deeply nested` (§13) |
 | simultaneous tasks (recursion depth) | **4,096** | task stack error |
 
 Two warnings that practice has charged for:
@@ -397,11 +397,11 @@ Three traversals consume the C stack, and all three are bounded. An insufficient
 
 | traversal | limit | what consumes it |
 |---|---|---|
-| parser | 55 | parenthesis nesting (it counts several levels per parenthesis) |
+| parser | 64 | parenthesis nesting (each level costs 2 units; list length does not count since 1.1) |
 | printer | 32 | nesting of the structure being printed |
 | evaluator re-entry | **6** | nested `(EVAL '(EVAL ...))`, and `LOAD` |
 
-The C stack is **4,096 bytes** (`$C000-$CFFF`). **The per-level costs (parser ~8 B, printer ~82 B, evaluator 713 B) were measured on the MEGA65 and the limits were inherited as they are; they have not been re-measured on the C64.** What has been verified on the C64 is that the parser reaches its limit (55/55) and the evaluator its own (6/6) without hanging, and that the printer reaches 31 of 32.
+The C stack is **4,096 bytes** (`$C000-$CFFF`). **The per-level costs (parser ~8 B, printer ~82 B, evaluator 713 B) were measured on the MEGA65 and the limits were inherited as they are; they have not been re-measured on the C64.** What was verified on the C64 with 1.0 is that the parser reached its limit (55/55) and the evaluator its own (6/6) without hanging, and that the printer reached 31 of 32. In 1.1 the parser limit is 64 (the parser walks lists in a loop instead of recursively); it was chosen to sit ~20 % below the 80 that survived on the MEGA65. Verified on the C64: `PDEEP` (32 levels, counter 64/64) loads and returns 33; `PDEEP33` (33 levels) gives the error; and 32 levels loaded from inside 4 nested `EVAL`s does not hang the machine either.
 
 The recursion of a LISP program is **not** in this table: it lives in the REU task stack, with 4,096 entries.
 
@@ -412,13 +412,13 @@ The recursion of a LISP program is **not** in this table: it lives in the REU ta
 | heap | 66 % |
 | symbols | 241 / 512 |
 | strings | 70 / 255 |
-| parser peak | 55 / 55 |
+| parser peak | 18 / 64 |
 | printer peak | 31 |
 | evaluator peak | 6 / 6 |
 | task peak | 128 / 4,096 |
 | GC runs | 11 |
 
-**All peaks are SESSION maxima**, not current values, and only `(NEW)` resets them. The 55/55 and 6/6 come from the depth tests (`PDEEP`, `EV5`…), which force the limits on purpose.
+**All peaks are SESSION maxima**, not current values, and only `(NEW)` resets them. The 64/64 and 6/6 come from the depth tests (`PDEEP33`, `EV5`…), which force the limits on purpose.
 
 ### Depth tests (expected behaviour, measured on the C64)
 
@@ -426,7 +426,7 @@ The recursion of a LISP program is **not** in this table: it lives in the REU ta
 |---|---|
 | `EV1`–`EV4` | correct |
 | `EV5`–`EV7`, `EDEEP`, `WORST` | `ERR: eval nested too deeply` |
-| `PDEEP`, `PDEEP2` | `ERR: expression too deeply nested` |
+| `PDEEP33` | `ERR: expression too deeply nested` |
 | `PRDEEP` | correct, printer peak 31/32 |
 | `CLEANSTRESS` | correct |
 | `GUARD.LSP` | correct (the five deep-`EVAL` cases give an error and it does not hang) |

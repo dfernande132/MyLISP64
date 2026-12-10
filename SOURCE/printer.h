@@ -22,10 +22,16 @@
  * ASCII y se imprimen con fputs_ascii(), que los traduce a pantalla.
  * ========================================================================= */
 
-/* Mismo valor que PROFUNDIDAD_MAXIMA del parser, pero constante propia:
- * son dos recursiones distintas, sobre estructuras distintas, y no hay
- * ningun motivo para que compartan tope si un dia hay que calibrarlas
- * por separado. */
+/* Constante propia, independiente de PROFUNDIDAD_MAXIMA del parser: son
+ * dos recursiones distintas, sobre estructuras distintas, y con recursos
+ * distintos (el printer gasta cstack, ~82 B por nivel medido en MEGA65,
+ * porque su marco lleva los buferes de nombre y de texto; el parser gasta
+ * pila de hardware). Ademas cuentan en unidades distintas: aqui cada
+ * nivel es UNA lista anidada, mientras que el parser cuenta dos unidades
+ * por parentesis: 32 niveles de impresion y un contador de 64 en el
+ * parser son del mismo orden, pero sin garantia estricta (p. ej. cada
+ * comilla cuesta 1 unidad en el parser y un nivel de lista al imprimir
+ * (QUOTE x)). Si se subiera el tope del parser habria que revisar este. */
 #define PROFUNDIDAD_MAXIMA_PRINT 32
 
 void PrintExpr(CellIdx idx);
