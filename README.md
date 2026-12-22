@@ -48,7 +48,8 @@ Every expression in the file is evaluated and its result printed:
 
 ![Loading ORDEN.LSP](SCREENSHOT/load.png)
 
-`HELP` shows the built-in
+`(DIR)` lists the `.LSP` and `.MLS` files on the disk; `(SAVE "NAME.MLS")` writes an image of the
+whole session and `(RESTORE "NAME.MLS")`, typed at the prompt, brings it back. `HELP` shows the built-in
 reference, `(STATUS)` reports heap, symbol and string usage and the CPU speed, and `BYE` exits
 to BASIC. `HELP`, `TURBO` and `BYE` are typed without parentheses — they are commands, not LISP
 forms.
@@ -69,12 +70,7 @@ only parsed once the parentheses balance.
 ## Speed, and the TURBO command
 
 A C64 runs at 1 MHz and every cell access goes through the REU, so big programs are slow on a
-stock machine. Measured on a C64 Ultimate:
-
-| program | 1 MHz | 64 MHz |
-|---|---|---|
-| `REGRESS.LSP` (the regression battery) | about 53 s | — |
-| `PCAS.LSP` (the CAS test chapters) | about 25 min | **1 min 8 s** |
+stock machine.
 
 The start-up screen shows the CPU speed, **measured** by a short timing loop rather than assumed.
 On a C64 Ultimate, the `TURBO` command raises it to 64 MHz when the Ultimate's turbo mode is set to
@@ -118,9 +114,11 @@ The screen is the C64's native **40 columns**.
 ## Building from source
 
 `SOURCE/` holds everything needed to build `MYLISP64.PRG`: the C sources, one assembler file
-(`reu_celda.s`, the two hot paths of the REU access), the `Makefile` and the linker script
-`c64-mylisp64.scm`. It is built with the **Calypsi 6502 tools (5.18)** — `cc6502`, `as6502`,
-`ln6502` — which are not included.
+(`reu_celda.s`, the two hot paths of the REU access), the `Makefile`, the linker script
+`c64-mylisp64.scm` and two small Python scripts (`unir_prg.py`, which joins the linker's two
+output files into the PRG, and `libres.py`, which reports the free bytes). It is built with the
+**Calypsi 6502 tools (5.18)** — `cc6502`, `as6502`, `ln6502` — which are not included — and
+Python 3.
 
 ```
 make                 English messages (default)
@@ -129,10 +127,12 @@ make PERFIL=1        adds diagnostics to (STATUS): disk, GC and REU timing and t
 make clean
 ```
 
-After linking, `ln6502.lst` gives the size per object and how full the `program` region is.
-The linker script puts `cstack` (4096 bytes) alone in `$C000-$CFFF`; the symbol table lives in
-the RAM under the BASIC ROM (`$A000-$BFFF`), so the interpreter switches BASIC out on start-up
-and back in on exit. Without a REU of at least 512 KB it prints a message and returns to BASIC. `DOCS/TECHNICAL_REFERENCE.md`
+After linking, `ln6502.lst` gives the size per object and how full the program regions are, and
+`libres.py` prints the free bytes. The linker script puts `cstack` (4096 bytes) alone in
+`$C000-$CFFF`. The code of the disk module (`DIR`, `SAVE`, `RESTORE`) is placed in a second area,
+`$A000-$B4FF`, and the line and disk buffers sit in `$B500-$BFFF`: that is the RAM under the BASIC
+ROM, so the interpreter switches BASIC out on start-up and back in on exit. The `prg` output format
+accepts only one program area, so the linker writes two raw files and `unir_prg.py` makes the PRG. Without a REU of at least 512 KB it prints a message and returns to BASIC. `DOCS/TECHNICAL_REFERENCE.md`
 describes the memory map.
 
 The interpreter is built from this source only: `SOURCE/` contains no test harnesses.
@@ -159,9 +159,10 @@ A C64 has 64 KB. The interpreter's state is far bigger than that, so it lives in
 program reaches by DMA through the registers at `$DF01-$DF0A`.
 
 - **A 32,768-cell heap in the REU**, with the string table, the task stack and the garbage
-  collector's stacks beside it: 507,840 bytes of the 512 KB. Only the code, the symbol table
-  (`$A000-$BFFF`) and the C stack (`$C000-$CFFF`) are in the C64's own RAM; the BASIC ROM is
-  switched out while the interpreter runs and switched back in when you `BYE`.
+  collector's stacks beside it, and (since 1.5) the symbol names: 516,032 bytes of the 512 KB.
+  Only the code, a few fixed buffers (`$B500-$BFFF`) and the C stack (`$C000-$CFFF`) are in the
+  C64's own RAM; the BASIC ROM is switched out while the interpreter runs and switched back in
+  when you `BYE`.
 - **A one-cell cache** in front of the REU, written in assembly, so repeated access to the same cell
   costs no transfer.
 - **An iterative evaluator.** A LISP program's recursion depth lives in an explicit task stack
@@ -197,6 +198,15 @@ was not measured, it says so.
 ---
 
 ## Changelog
+
+**v1.5** — brings the C64 port to the common 1.5 language of the other MyLISP ports:
+`(CAR NIL)` and `(CDR NIL)` give `NIL`; `RANDOM` and `SEED` (xorshift32, the same sequence as the
+other ports: after `(SEED 1)`, three `(RANDOM 100)` give 69, 89, 61); `READ` and `READ-LINE` read
+from the keyboard; `SAVE` and `RESTORE` write and restore an image of the whole session (heap,
+symbols, strings), with a checksum and a check that every reference falls inside the image; and
+`DIR` lists the `.LSP` and `.MLS` files with their blocks. Inside the interpreter, the symbol names
+moved to the REU, with a one-byte hash in RAM, to free room for the new code; the disk module
+lives in `$A000-$B4FF`, which needs the two-file link described under *Building from source*.
 
 **v1.1** — the parser now walks list elements in a loop instead of recursing once per element, so
 the length of a list no longer counts against the nesting limit. In 1.0 any flat list of ~54 or more

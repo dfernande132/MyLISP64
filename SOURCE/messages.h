@@ -25,6 +25,7 @@ extern const char *MSG_ESCRIBE_BYE;    /* como salir */
 /* --- REPL --- */
 extern const char *MSG_PROMPT_REPL;     /* "> "  */
 extern const char *MSG_PROMPT_CONTINUA; /* ".. " -- entrada multilinea */
+extern const char *MSG_PROMPT_READ;     /* "? "  -- (READ) y (READ-LINE), v1.5 */
 extern const char *MSG_HASTA_PRONTO;
 
 /* --- errores de lexer/parser ---
@@ -52,6 +53,9 @@ extern const char *MSG_DIVISION_CERO;
 extern const char *MSG_DESBORDAMIENTO;
 extern const char *MSG_TIPO_NO_EVALUABLE;
 extern const char *MSG_ESPERABA_ENTERO;
+/* v1.5 */
+extern const char *MSG_RANDOM_RANGO;
+extern const char *MSG_FIN_ENTRADA;
 extern const char *MSG_LOAD_ESPERA_STRING;
 extern const char *MSG_REQUIERE_LISTA;
 extern const char *MSG_ESPERABA_SIMBOLO;
@@ -109,5 +113,18 @@ extern const char *MSG_TURBO_NO;
 extern const char *MSG_TURBO_SINEFECTO;
 extern const char *MSG_CARGA_COMPLETADA;
 extern const char *MSG_LOAD_ANIDADO;
+
+/* --- v1.5: DIR / SAVE / RESTORE (io.c) --- */
+extern const char *MSG_IO_ESPERA_NOMBRE;
+extern const char *MSG_IO_NOMBRE_INVALIDO;
+extern const char *MSG_IO_DISCO;
+extern const char *MSG_SAVE_NO_CABE;
+extern const char *MSG_RESTORE_SOLO_PROMPT;
+extern const char *MSG_IMAGEN_INVALIDA;
+extern const char *MSG_IMAGEN_CORRUPTA;
+extern const char *MSG_DIR_LIBRES;
+extern const char *MSG_IO_GUARDANDO;
+extern const char *MSG_IO_RECUPERANDO;
+extern const char *MSG_IO_HECHO;
 
 #endif

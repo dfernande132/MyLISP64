@@ -30,6 +30,13 @@
   '((memory program
             (address (#x801 . #x9fff)) (type any)
             (section (programStart #x801) (startup #x80e)))
+    ;; v1.5: codigo del modulo IO (code_io, cdata_io), en una memoria aparte
+    ;; con su propio fichero de salida (--raw-multiple-memories); el PRG se
+    ;; monta con tools/unir_prg.py. Mapa de $A000-$BFFF en ram_alta.h.
+    ;; Solo corre con $01=$36 (ROM de BASIC fuera).
+    (memory programHi
+            (address (#xa000 . #xb4ff)) (type any)
+            (section code_io cdata_io))
     (memory zeroPage (address (#x2 . #xff)) (type ram) (qualifier zpage))
     (memory stackPage (address (#x100 . #x1ff)) (type ram))
     (memory freeSpace (address (#x02a7 . #x02ff)) (section zpsave))

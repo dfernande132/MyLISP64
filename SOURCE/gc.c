@@ -15,7 +15,12 @@
 
 /* Mapa de remapeo de CompactarStrtab(). Array estatico en RAM
  * (255 bytes): hay sitio y asi no cuesta ni una transferencia a la REU. */
+#ifdef BUFFERS_ALTOS
+#include "ram_alta.h"
+#define strMap ((unsigned char *) STRMAP_RAM_BASE)   /* RAM alta, ver ram_alta.h */
+#else
 static unsigned char strMap[MAXSTR];
+#endif
 
 /* COTA DEMOSTRABLE, no una estimacion: cada celda se marca en el
  * MOMENTO DE APILARLA, y solo se apila si no estaba marcada, asi que

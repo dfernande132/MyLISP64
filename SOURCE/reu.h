@@ -16,7 +16,8 @@
  *   - REU minima de 512 KB (8 bancos de 64 KB).
  *   - El recorte para caber sale de la pila de tareas (4096 entradas);
  *     MAXCELL es 32768.
- *   - symtab NO esta aqui: vive en RAM, en $A000-$BFFF (heap_ops.c).
+ *   - symtab (v1.5): los NOMBRES viven en la REU (16 B por simbolo); en RAM,
+ *     en $B500-$B6FF, solo queda un byte de hash por simbolo (heap_ops.c).
  *   - Cache de UNA celda (heap_ops.c); rutina de celda en reu_celda.s.
  *
  * MAPA (512 KB = 524 288 B):
@@ -27,8 +28,9 @@
  *   pila         8      4096     32 768    0x43FC0
  *   gcstack      2     32768     65 536    0x4BFC0
  *   eqstack      4     32768    131 072    0x5BFC0
+ *   symtab      16       512      8 192    0x7BFC0   (v1.5)
  *   -------------------------------------------------
- *   fin                         507 840    0x7BFC0   (sobran 16 448 B)
+ *   fin                         516 032    0x7DFC0   (sobran 8 256 B)
  *
  * El heap empieza en 0 y ocupa bancos enteros A PROPOSITO: la direccion
  * de la celda i es i*8 sin sumar ninguna base, que es lo que hace corta
@@ -48,6 +50,7 @@
 #define REU_DESPL_GC      1      /* 2 */
 #define REU_DESPL_EQ      2      /* 4 */
 #define REU_DESPL_STR     6      /* MAXSTRLEN+1 = 64 en los dos */
+#define REU_DESPL_SYM     4      /* SYMLEN+1 = 16 */
 
 #define REU_TAM_CELDA     (1U << REU_DESPL_CELDA)
 
@@ -58,14 +61,15 @@
 #define REU_PILA      (REU_STRTAB  + ((unsigned long)MAXSTR         << REU_DESPL_STR))
 #define REU_GCSTACK   (REU_PILA    + ((unsigned long)MAX_TAREAS_REU << REU_DESPL_TAREA))
 #define REU_EQSTACK   (REU_GCSTACK + ((unsigned long)MAXCELL        << REU_DESPL_GC))
+#define REU_SYMTAB    (REU_EQSTACK + ((unsigned long)MAXCELL        << REU_DESPL_EQ))
 
 /* Bancos de 64 KB que hacen falta (8 para 512 KB). */
 #define REU_BANCOS_NECESARIOS 8
 
-/* symtab en RAM bajo la ROM BASIC. 512 simbolos x 16 B = 8192 B,
- * justo $A000-$BFFF. Exige $01 = $36 mientras el interprete corre: lo
- * pone y lo quita main(). Ver c64-mylisp64.scm. */
-#define SYMTAB_RAM_BASE   0xA000
+/* Hash de la symtab, en RAM bajo la ROM BASIC: 1 byte por simbolo, 512 B,
+ * $B500-$B6FF. Exige $01 = $36 mientras el interprete corre: lo pone y lo
+ * quita main(). El mapa de $A000-$BFFF esta en ram_alta.h. */
+#define SYMHASH_RAM_BASE  0xB500
 
 /* --- bufer de celda: destino/origen fijo de las transferencias de celda */
 extern unsigned char reu_celda[REU_TAM_CELDA];

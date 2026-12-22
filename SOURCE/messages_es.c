@@ -1,13 +1,14 @@
 #include "messages.h"
 
 const char *MSG_TITULO        = "  Un interprete LISP para el C64";
-const char *MSG_VERSION       = "  Version 1.1 - C64 con REU";
+const char *MSG_VERSION       = "  Version 1.5 - C64 con REU";
 const char *MSG_COPYRIGHT     = "  Desarrollado en 2026 por dfsantos";
 const char *MSG_INSTRUCCIONES = "  Escribe una linea y pulsa RETURN.";
 const char *MSG_ESCRIBE_BYE   = "  Escribe BYE para salir.";
 
 const char *MSG_PROMPT_REPL     = "> ";
 const char *MSG_PROMPT_CONTINUA = ".. ";
+const char *MSG_PROMPT_READ     = "? ";
 const char *MSG_HASTA_PRONTO    = "Hasta pronto.";
 
 const char *MSG_ERROR_LEXICO         = "ERROR LEXICO: ";
@@ -45,6 +46,8 @@ const char *MSG_NEW_REINICIANDO          = "Reiniciando";
 const char *MSG_NEW_CANCELADO            = "Cancelado.";
 
 /* --- REPL --- */
+const char *MSG_RANDOM_RANGO = "ERR: RANDOM necesita un entero > 0";
+const char *MSG_FIN_ENTRADA = "ERR: fin de la entrada";
 const char *MSG_EXPRESION_LARGA = "ERR: expresion demasiado larga";
 
 /* --- LOAD --- */
@@ -65,3 +68,16 @@ const char *MSG_TURBO_SINEFECTO = "TURBO: LA VELOCIDAD NO CAMBIA";
 const char *MSG_REU_PEQUENA = "REU PEQUENA: HACEN FALTA 512 KB";
 const char *MSG_CARGA_COMPLETADA    = "Carga completada.";
 const char *MSG_LOAD_ANIDADO        = "ERR: LOAD anidado";
+
+/* --- v1.5: DIR / SAVE / RESTORE --- */
+const char *MSG_IO_ESPERA_NOMBRE     = "ERR: se esperaba un nombre de fichero (cadena)";
+const char *MSG_IO_NOMBRE_INVALIDO   = "ERR: nombre de fichero no valido";
+const char *MSG_IO_DISCO             = "ERR: error de disco";
+const char *MSG_SAVE_NO_CABE         = "ERR: no hay espacio en el disco";
+const char *MSG_RESTORE_SOLO_PROMPT  = "ERR: RESTORE solo funciona tecleado en el prompt";
+const char *MSG_IMAGEN_INVALIDA      = "ERR: no es una imagen valida";
+const char *MSG_IMAGEN_CORRUPTA      = "ERR: imagen corrupta; memoria reiniciada";
+const char *MSG_DIR_LIBRES           = " bloques libres";
+const char *MSG_IO_GUARDANDO         = "Guardando ";
+const char *MSG_IO_RECUPERANDO       = "Recuperando ";
+const char *MSG_IO_HECHO             = "Hecho.";

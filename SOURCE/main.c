@@ -18,6 +18,7 @@
 #include "gc.h"
 #include "reu.h"
 #include "turbo.h"
+#include "io.h"
 
 /* Puerto del procesador ($01). Bits 0-2 = configuracion de memoria. $36
  * quita la ROM BASIC y deja KERNAL y E/S: $A000-$BFFF pasa a ser RAM, que
@@ -77,7 +78,8 @@ static void petscii_input_to_ascii(char *buf, size_t len) {
  * Este fichero pone el lector de teclado y el prompt; LOAD pone el lector
  * de fichero y NULL en el prompt. */
 
-static int leer_teclado(char *destino, int max) {
+/* No static: eval.c lo usa para (READ) y (READ-LINE). */
+int leer_teclado(char *destino, int max) {
     size_t n = leer_linea(destino, (size_t)max);
     petscii_input_to_ascii(destino, n);
     return 1;   /* el teclado nunca da EOF: siempre hay una linea mas */
@@ -206,7 +208,9 @@ int main(void) {
         }
 
         EvalError = 0;
-        valor = Eval(raiz, GlobalEnv);
+        if (!IoNivelSuperior(raiz, &valor)) {   /* v1.5: SAVE/RESTORE literales */
+            valor = Eval(raiz, GlobalEnv);
+        }
 
         if (!EvalError) {
             /* EsVoid: DISPLAY/NEWLINE y el grupo STATUS/CLEAN/NEW/SYMBOLS

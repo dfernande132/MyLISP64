@@ -10,8 +10,14 @@
    control al bucle del REPL (aunque (LOAD "x") se invoque desde dentro
    de una expresion del REPL, para entonces el acumulador del REPL ya
    ha terminado su trabajo y esta vacio). */
+#ifdef BUFFERS_ALTOS
+#include "ram_alta.h"
+#define buffer_generico  ((char *) BUFGEN_RAM_BASE)      /* ver ram_alta.h */
+#define entrada_generica ((char *) ENTRADAGEN_RAM_BASE)
+#else
 static char buffer_generico[MAXLEN + 1] = "";
 static char entrada_generica[MAXLEN + 1];
+#endif
 
 int LeerExpresionCompleta(LectorLinea leer, ComandoDeLinea comando,
                            AnuncioLectura anunciar,

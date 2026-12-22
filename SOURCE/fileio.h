@@ -57,4 +57,35 @@ int fichero_leer_linea(char *destino, int max);
 /* Cierra el fichero abierto. Seguro de llamar aunque no haya ninguno. */
 void fichero_cerrar(void);
 
+/* ---- v1.5: ficheros binarios, directorio y escritura (io.c) ---- */
+
+/* Como fichero_abrir() pero con la direccion secundaria a elegir: 2 es un
+ * fichero de datos; 0 con el nombre "$" lee el directorio. */
+int fichero_abrir_sec(const char *nombre, unsigned char dispositivo,
+                      unsigned char secundaria);
+
+/* Lector anidado: para leer otro fichero (directorio, imagen) mientras un LOAD
+ * tiene el suyo abierto. Siempre por pares: apilar, abrir/leer, desapilar
+ * (que cierra el anidado y deja el del LOAD como estaba). */
+void fichero_apilar(void);
+void fichero_desapilar(void);
+
+/* Lee hasta 'n' bytes SIN interpretar nada (a diferencia de
+ * fichero_leer_linea). Devuelve cuantos entrego; menos de 'n' = fin de
+ * fichero o error. Un solo CHKIN/CLRCHN por llamada. */
+unsigned int fichero_leer_bloque(unsigned char *destino, unsigned int n);
+
+/* Abre para ESCRIBIR. 'nombre_dos' va tal cual al DOS, o sea con el
+ * prefijo y el sufijo ya puestos: "@0:NOMBRE,S,W" (sustituye si existe).
+ * Fichero logico aparte (3), asi que puede coexistir con uno de lectura. */
+int fichero_escribir_abrir(const char *nombre_dos);
+
+/* Escribe 'n' bytes. Devuelve 1 si el bus no dio error. */
+int fichero_escribir(const unsigned char *origen, unsigned int n);
+
+/* Cierra el fichero de escritura y lee el canal de errores del DOS.
+ * Devuelve 1 si el DOS dice OK (codigo < 20), 0 si no. Es la UNICA forma
+ * de enterarse de disco lleno, disco protegido, etc. */
+int fichero_escribir_cerrar(void);
+
 #endif

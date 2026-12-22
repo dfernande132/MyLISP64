@@ -1,7 +1,9 @@
 #include <string.h>
 #include "lexer.h"
 
+#ifndef BUFFERS_ALTOS
 char      Line[MAXLEN + 1];
+#endif
 int       Pos = 1;
 TokenType LastType;
 char      LastText[MAXSTRLEN + 1];

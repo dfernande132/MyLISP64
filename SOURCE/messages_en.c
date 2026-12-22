@@ -1,13 +1,14 @@
 #include "messages.h"
 
 const char *MSG_TITULO        = "  A LISP interpreter for the C64";
-const char *MSG_VERSION       = "  Version 1.1 - C64 with REU";
+const char *MSG_VERSION       = "  Version 1.5 - C64 with REU";
 const char *MSG_COPYRIGHT     = "  Developed in 2026 by dfsantos";
 const char *MSG_INSTRUCCIONES = "  Type a line and press RETURN.";
 const char *MSG_ESCRIBE_BYE   = "  Type BYE to exit.";
 
 const char *MSG_PROMPT_REPL     = "> ";
 const char *MSG_PROMPT_CONTINUA = ".. ";
+const char *MSG_PROMPT_READ     = "? ";
 const char *MSG_HASTA_PRONTO    = "Goodbye.";
 
 const char *MSG_ERROR_LEXICO         = "LEX ERR: ";
@@ -45,6 +46,8 @@ const char *MSG_NEW_REINICIANDO          = "Resetting";
 const char *MSG_NEW_CANCELADO            = "Cancelled.";
 
 /* --- REPL --- */
+const char *MSG_RANDOM_RANGO = "ERR: RANDOM needs an integer > 0";
+const char *MSG_FIN_ENTRADA = "ERR: end of input";
 const char *MSG_EXPRESION_LARGA = "ERR: expression too long";
 
 /* --- LOAD --- */
@@ -65,3 +68,16 @@ const char *MSG_TURBO_SINEFECTO = "TURBO: NO SPEED CHANGE";
 const char *MSG_REU_PEQUENA = "REU TOO SMALL: 512 KB NEEDED";
 const char *MSG_CARGA_COMPLETADA    = "Load complete.";
 const char *MSG_LOAD_ANIDADO        = "ERR: nested LOAD";
+
+/* --- v1.5: DIR / SAVE / RESTORE --- */
+const char *MSG_IO_ESPERA_NOMBRE     = "ERR: file name (string) expected";
+const char *MSG_IO_NOMBRE_INVALIDO   = "ERR: invalid file name";
+const char *MSG_IO_DISCO             = "ERR: disk error";
+const char *MSG_SAVE_NO_CABE         = "ERR: not enough disk space";
+const char *MSG_RESTORE_SOLO_PROMPT  = "ERR: RESTORE only works typed at the prompt";
+const char *MSG_IMAGEN_INVALIDA      = "ERR: not a valid image";
+const char *MSG_IMAGEN_CORRUPTA      = "ERR: corrupt image; memory reset";
+const char *MSG_DIR_LIBRES           = " blocks free";
+const char *MSG_IO_GUARDANDO         = "Saving ";
+const char *MSG_IO_RECUPERANDO       = "Restoring ";
+const char *MSG_IO_HECHO             = "Done.";

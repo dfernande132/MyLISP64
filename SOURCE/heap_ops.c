@@ -160,15 +160,19 @@ typedef struct {
     char nombre[SYMLEN + 1];
 } SymSlot;
 
-/* La tabla de simbolos esta en la RAM del C64, no en la REU. Son
- * 512 x 16 = 8192 B, exactamente la zona $A000-$BFFF que queda libre al
- * desconectar la ROM de BASIC. Motivo, medido con el banco de pruebas en
- * PC: al cargar CAS.LSP, InternSym visita 63 981 ranuras -- el 90 % de
- * todas las transferencias de esa carga si la tabla estuviera en la REU.
- * Si algun dia hace falta esa memoria, la tabla puede volver a la REU.
+/* v1.5: los nombres estan en la REU, una ranura de 16 B por simbolo
+ * (REU_SYMTAB), y en la RAM del C64 solo hay un byte de HASH por simbolo
+ * ($A000-$A1FF, bajo la ROM de BASIC). Hasta la v1.1 la tabla entera
+ * (8 KB) estaba en $A000-$BFFF porque, medido en PC, la busqueda lineal
+ * de InternSym visitaba 63 981 ranuras al cargar CAS.LSP: con los nombres
+ * en la REU cada visita seria un DMA. Con el hash, InternSym recorre los
+ * bytes de hash en RAM y solo trae el nombre de la REU cuando el hash
+ * coincide (el verdadero, y de vez en cuando un falso positivo: 1/256).
  *
- * SYMTAB_PTR es un puntero normal. */
-#define SYMTAB_PTR ((SymSlot *) SYMTAB_RAM_BASE)
+ * Los nombres se guardan SIEMPRE rellenos de ceros hasta los 16 B, para
+ * poder compararlos enteros con memcmp(). */
+#define REU_DIR_SYM(i) (REU_SYMTAB + ((unsigned long)(i) << REU_DESPL_SYM))
+#define SYMHASH ((unsigned char *) SYMHASH_RAM_BASE)
 
 /* Centinela de "no hay siguiente" en la lista de libres. NO puede ser 0:
  * la celda 0 es NIL_CELL, una celda real. */
@@ -188,12 +192,8 @@ static long celdasLibres = 0;   /* contador O(1) de celdas en freelist */
 /* ---- tablas de simbolos y de textos ---- */
 
 void SymtabGet(unsigned int i, char destino[SYMLEN + 1]) {
-    unsigned int j = 0;
-    while (j < SYMLEN && SYMTAB_PTR[i].nombre[j] != '\0') {
-        destino[j] = SYMTAB_PTR[i].nombre[j];
-        j++;
-    }
-    destino[j] = '\0';
+    reu_fetch(destino, REU_DIR_SYM(i), SYMLEN + 1);
+    destino[SYMLEN] = '\0';
 }
 
 /* Una transferencia de la ranura entera, en vez de un bucle byte a byte
@@ -360,37 +360,43 @@ CellIdx MakeClosure(CellIdx parametros, CellIdx cuerpo, CellIdx entorno) {
     return idx;
 }
 
-/* Busqueda LINEAL sobre los 'nsyms' simbolos que hay, una comparacion de
- * memoria normal por simbolo (la tabla esta en RAM). Se llama por cada
- * simbolo de cada linea leida, y es el sitio donde mirar si la lectura de
- * un fichero va lenta. */
-unsigned int InternSym(const char *name) {
-    unsigned int i, j;
-    char truncado[SYMLEN + 1];
+/* Busqueda LINEAL sobre los bytes de hash de los 'nsyms' simbolos que hay
+ * (RAM, una comparacion de un byte por simbolo); solo cuando el hash
+ * coincide se trae el nombre de la REU y se compara entero. Se llama por
+ * cada simbolo de cada linea leida, y es el sitio donde mirar si la
+ * lectura de un fichero va lenta. */
+static unsigned char hash_sym(const char *nombre) {
+    unsigned int j;
+    unsigned char h = 0;
 
-    strncpy(truncado, name, SYMLEN);
+    for (j = 0; j < SYMLEN && nombre[j] != '\0'; j++) {
+        h = (unsigned char)((h << 1) ^ (h >> 7) ^ (unsigned char)nombre[j]);
+    }
+    return h;
+}
+
+unsigned int InternSym(const char *name) {
+    unsigned int i;
+    unsigned char h;
+    char truncado[SYMLEN + 1];
+    char leido[SYMLEN + 1];
+
+    strncpy(truncado, name, SYMLEN);   /* rellena con ceros hasta SYMLEN */
     truncado[SYMLEN] = '\0';
+    h = hash_sym(truncado);
 
     for (i = 0; i < nsyms; i++) {
-        j = 0;
-        while (j <= SYMLEN) {
-            char c = SYMTAB_PTR[i].nombre[j];
-            if (c != truncado[j]) break;
-            if (c == '\0') return i;   /* iguales hasta el final */
-            j++;
-        }
+        if (SYMHASH[i] != h) continue;
+        reu_fetch(leido, REU_DIR_SYM(i), SYMLEN + 1);
+        if (memcmp(leido, truncado, SYMLEN + 1) == 0) return i;
     }
     if (nsyms >= MAXSYM) {
         HeapError = 1;
         ErrorFlag = 1;
         return 0;   /* mismo espiritu que el "InternSym := 1" del Pascal */
     }
-    j = 0;
-    while (truncado[j] != '\0') {
-        SYMTAB_PTR[nsyms].nombre[j] = truncado[j];
-        j++;
-    }
-    SYMTAB_PTR[nsyms].nombre[j] = '\0';
+    reu_stash(truncado, REU_DIR_SYM(nsyms), SYMLEN + 1);
+    SYMHASH[nsyms] = h;
     i = nsyms;
     nsyms++;
     return i;
@@ -474,7 +480,12 @@ CellIdx HeapNextFree(void) {
 #define EN_BLOQUE(k)  ((Cell *)(bloque + ((unsigned int)(k) << REU_DESPL_CELDA)))
 #define REU_DIR_CELDA(i) (REU_HEAP + ((unsigned long)(i) << REU_DESPL_CELDA))
 
+#ifdef BUFFERS_ALTOS
+#include "ram_alta.h"
+#define bloque ((unsigned char *) BLOQUE_RAM_BASE)   /* RAM alta, ver ram_alta.h */
+#else
 static unsigned char bloque[BLOQUE_BYTES];
+#endif
 
 /* FASE 1 del GC: poner a 0 la marca de todas las celdas en uso. */
 void HeapClearMarks(CellIdx tope) {
@@ -536,6 +547,119 @@ void HeapSweep(void) {
         base = (CellIdx)(base + n);
     }
 }
+
+/* =========================================================================
+ * v1.5: SAVE / RESTORE (io.c). La disposicion de la celda y las direcciones
+ * de la REU son privadas de este fichero, asi que todo lo que las toca
+ * vive aqui; io.c solo mueve bytes entre el buffer y el disco.
+ * ========================================================================= */
+
+#pragma clang section text="code_io" rodata="cdata_io"
+
+/* Copia 'n' celdas desde 'base' a 'buf' (8 bytes cada una) con la marca a 0. */
+void HeapSnapCells(CellIdx base, unsigned int n, unsigned char *buf) {
+    unsigned int k;
+
+    cache_vaciar();
+    reu_fetch(buf, REU_DIR_CELDA(base), n << REU_DESPL_CELDA);
+    for (k = 0; k < n; k++) {
+        ((Cell *)(buf + (k << REU_DESPL_CELDA)))->mark = 0;
+    }
+}
+
+void HeapSnapSyms(unsigned int base, unsigned int n, unsigned char *buf) {
+    reu_fetch(buf, REU_DIR_SYM(base), n << REU_DESPL_SYM);
+}
+
+void HeapSnapStrs(unsigned int base, unsigned int n, unsigned char *buf) {
+    reu_fetch(buf, REU_DIR_STR(base), n << REU_DESPL_STR);
+}
+
+/* Deja el heap VACIO con las dimensiones de la imagen: a partir de aqui el
+ * estado anterior ya no existe. Las celdas, simbolos y textos llegan luego
+ * con HeapRestore*(). */
+void HeapRestoreBegin(CellIdx ncells, unsigned int nsy, unsigned int nst) {
+    freelist = FREELIST_NONE;
+    nextfree = ncells;
+    celdasLibres = 0;
+    nsyms = nsy;
+    nstrs = nst;
+    ErrorFlag = 0;
+    HeapError = 0;
+    cache_sucia = 0;
+    cache_idx = CACHE_NINGUNA;
+    NIL_CELL = 0;
+}
+
+/* Valida y guarda 'n' celdas leidas del disco en 'buf'. Toda referencia
+ * tiene que caer dentro de la imagen. Reconstruye la lista de libres: cada
+ * TFREE apunta a la anterior y la cabeza es la ultima (igual que HeapSweep).
+ * Devuelve 0 si alguna celda no es valida. */
+int HeapRestoreCells(CellIdx base, unsigned int n, unsigned char *buf,
+                     CellIdx ncells, unsigned int nsy, unsigned int nst) {
+    unsigned int k;
+    Cell *c;
+    CellIdx idx;
+
+    for (k = 0; k < n; k++) {
+        c = (Cell *)(buf + (k << REU_DESPL_CELDA));
+        idx = (CellIdx)(base + k);
+        c->mark = 0;
+        if ((idx == 0) != (c->tag == TNIL)) return 0;   /* NIL = celda 0 */
+        switch (c->tag) {
+        case TPAIR:
+            if (c->payload.par.car >= ncells || c->payload.par.cdr >= ncells) return 0;
+            break;
+        case TRAT:
+            if (c->payload.par.car >= ncells) return 0;
+            break;
+        case TSYM:
+            if (c->payload.sym_idx >= nsy) return 0;
+            break;
+        case TSTRING:
+            if (c->payload.str_idx >= nst) return 0;
+            break;
+        case TCLOSURE:
+            if (c->payload.closure.params >= ncells ||
+                c->payload.closure.cuerpo >= ncells ||
+                c->payload.closure.entorno >= ncells) return 0;
+            break;
+        case TFREE:
+            c->payload.par.cdr = freelist;
+            freelist = idx;
+            celdasLibres++;
+            break;
+        case TINT: case TFLOAT: case TNIL:
+            break;
+        default:
+            return 0;
+        }
+    }
+    reu_stash(buf, REU_DIR_CELDA(base), n << REU_DESPL_CELDA);
+    return 1;
+}
+
+/* Guarda 'n' nombres de simbolo (16 B cada uno) y recalcula su hash. */
+void HeapRestoreSyms(unsigned int base, unsigned int n, unsigned char *buf) {
+    unsigned int k;
+
+    for (k = 0; k < n; k++) {
+        buf[(k << REU_DESPL_SYM) + SYMLEN] = 0;
+        SYMHASH[base + k] = hash_sym((const char *)(buf + (k << REU_DESPL_SYM)));
+    }
+    reu_stash(buf, REU_DIR_SYM(base), n << REU_DESPL_SYM);
+}
+
+void HeapRestoreStrs(unsigned int base, unsigned int n, unsigned char *buf) {
+    unsigned int k;
+
+    for (k = 0; k < n; k++) {
+        buf[(k << REU_DESPL_STR) + MAXSTRLEN] = 0;
+    }
+    reu_stash(buf, REU_DIR_STR(base), n << REU_DESPL_STR);
+}
+
+#pragma clang section text="" rodata=""
 
 long HeapFreeCount(void) {
     return celdasLibres;

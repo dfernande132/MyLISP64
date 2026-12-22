@@ -1,4 +1,4 @@
-# MyLISP64 v1.1 — Referencia técnica
+# MyLISP64 v1.5 — Referencia técnica
 
 Un intérprete de LISP para el **Commodore 64 con REU**, escrito en C y compilado con Calypsi (`cc6502`/`ln6502`).
 
@@ -20,7 +20,7 @@ Está pensado como motor de álgebra computacional: prima la exactitud matemáti
 - **Heap** — 32 768 celdas con un recolector mark-sweep de marcado iterativo.
 - **REPL** — lectura-evaluación-impresión con entrada multilínea.
 
-**Casi todo el estado grande vive en la REU**, accedida por DMA a través de los registros `$DF01-$DF0A`: el heap, la tabla de cadenas, la pila de tareas y las pilas auxiliares del GC y de `EQUAL`. En RAM del C64 quedan el código, la tabla de símbolos, la caché de celda y la pila de C.
+**Casi todo el estado grande vive en la REU**, accedida por DMA a través de los registros `$DF01-$DF0A`: el heap, la tabla de cadenas, la pila de tareas y las pilas auxiliares del GC y de `EQUAL`. En RAM del C64 quedan el código, el hash de la tabla de símbolos, los búferes de línea, la caché de celda y la pila de C.
 
 ### Mapa de la REU (512 KB)
 
@@ -31,21 +31,23 @@ Está pensado como motor de álgebra computacional: prima la exactitud matemáti
 | pila de tareas | 8 | 4 096 | 32 768 | `0x43FC0` |
 | pila de marcado del GC | 2 | 32 768 | 65 536 | `0x4BFC0` |
 | pila de `EQUAL` | 4 | 32 768 | 131 072 | `0x5BFC0` |
-| **fin** | | | **507 840** | `0x7BFC0` |
+| tabla de símbolos (nombres) | 16 | 512 | 8 192 | `0x7BFC0` |
+| **fin** | | | **516 032** | `0x7DFC0` |
 
-Sobran 16 448 B de los 524 288 de una REU de 512 KB. **El mínimo exigido es 512 KB**; con menos, el intérprete lo dice y no arranca. Una REU de más capacidad no se aprovecha: las constantes son fijas.
+Desde la 1.5 los nombres de los símbolos viven en la REU (antes estaban en RAM bajo la ROM de BASIC). Sobran 8 256 B de los 524 288 de una REU de 512 KB. **El mínimo exigido es 512 KB**; con menos, el intérprete lo dice y no arranca. Una REU de más capacidad no se aprovecha: las constantes son fijas.
 
 ### Mapa de la RAM del C64
 
 | Zona | Contenido |
 |---|---|
 | `$0801-$9FFF` | programa (PRG) y variables estáticas |
-| `$A000-$BFFF` | **tabla de símbolos** (8 192 B), por dirección fija. La ROM de BASIC está fuera (`$01` = `$36`) |
+| `$A000-$B4FF` | código del módulo de ficheros (`DIR`/`SAVE`/`RESTORE`), 5 376 B. Solo se ejecuta con la ROM de BASIC fuera |
+| `$B500-$BFFF` | búferes por dirección fija (2 816 B): hash de la tabla de símbolos (512), línea de entrada (512), los dos acumuladores multilínea (512 cada uno), bloque del GC (256), mapa de cadenas del GC (256) y búfer de transferencia de disco (256). La ROM de BASIC está fuera (`$01` = `$36`) |
 | `$C000-$CFFF` | pila de C (`cstack`), 4 096 B |
 | `$DF01-$DF0A` | registros de la REU |
 | página 1 | pila hardware del 6502 |
 
-Mientras el intérprete corre, `$01` vale `$36` (ROM de BASIC fuera, KERNAL y E/S dentro); se restaura al salir con `BYE`. El enlazador deja unos 2 207 B libres en el área del programa (94,3 % ocupado, binario de 34 031 B).
+Mientras el intérprete corre, `$01` vale `$36` (ROM de BASIC fuera, KERNAL y E/S dentro); se restaura al salir con `BYE`. El enlazador deja unos 1 100 B libres en el área del programa (`$0801-$9FFF`) y unos 600 B en el área del módulo (`$A000-$B4FF`); el PRG es la unión de las dos áreas con ceros entre medias (`SOURCE/unir_prg.py`). La biblioteca de C y `exit()` se quedan en el área baja: se ejecutan después de volver a conectar la ROM de BASIC.
 
 ### Caché de celda
 
@@ -279,7 +281,7 @@ Cuesta un enlace global cada vez, así que no es para bucles calientes.
 
 32 768 celdas en la REU. Cada celda ocupa **8 bytes**: una etiqueta, una marca y seis de carga útil: dos índices de celda para un par, un entero de 32 bits, el flotante empaquetado, o los tres índices de una clausura, que caben justos. No hay asignación dinámica del sistema operativo: el heap es todo lo que hay.
 
-A su lado, la tabla de cadenas (255 entradas de 63 caracteres, en la REU) y la tabla de símbolos (512 de 15, en la RAM del C64).
+A su lado, la tabla de cadenas (255 entradas de 63 caracteres) y la tabla de símbolos (512 nombres de 15, con un byte de hash por nombre en la RAM del C64), ambas en la REU.
 
 ### El recolector
 
@@ -342,8 +344,8 @@ El recolector corre durante un `LOAD`, entre expresiones, con el mismo umbral de
 
 | función | resultado |
 |---|---|
-| `(CAR l)` | primer elemento. **`ERR: expected list`** si `l` es `NIL` o un átomo |
-| `(CDR l)` | resto. Mismo error en los mismos casos |
+| `(CAR l)` | primer elemento. `(CAR NIL)` es `NIL` (desde la 1.5); **`ERR: expected list`** para cualquier otro átomo |
+| `(CDR l)` | resto. `(CDR NIL)` es `NIL`; mismo error para otros átomos |
 | `(CONS x y)` | par nuevo. `(CONS 1 2)` imprime `(1 . 2)` |
 | `(LIST ...)` | lista con los argumentos. `(LIST)` es `NIL` |
 | `(APPEND a b)` | concatena; `a` se reconstruye, `b` se comparte |
@@ -386,6 +388,31 @@ El recolector corre durante un `LOAD`, entre expresiones, con el mismo umbral de
 | `(SYMNAME s)` | símbolo a cadena. El resultado se trunca a 15 caracteres |
 | `(STR< a b)` | orden alfabético. Acepta cadenas y símbolos |
 | `(STRCAT a b)` | concatena convirtiendo a texto. Trunca a 63 |
+
+### Aleatorios y entrada (desde la 1.5)
+
+| función | notas |
+|---|---|
+| `(RANDOM n)` | entero de `0` a `n-1`; `n` debe ser entero de 1 a 2 147 483 647 (`ERR: RANDOM needs an integer > 0`). Generador xorshift32 |
+| `(SEED n)` | fija la secuencia (entero; `0` se convierte en `1`). Devuelve `VOID`. La semilla inicial es 2 463 534 242; tras `(SEED 1)`, tres `(RANDOM 100)` dan 69, 89, 61 |
+| `(READ)` | lee una expresión del **teclado** (prompt `? `, puede ocupar varias líneas) y la devuelve **sin evaluar**. Lee del teclado también dentro de un `LOAD`. Las líneas que solo tienen un comentario se saltan. Al acabarse la entrada: `ERR: end of input` |
+| `(READ-LINE)` | lee una línea de texto libre del teclado como lista de palabras y números: separan el espacio y ``, . ; : ! ? " ( )``; de 1 a 9 dígitos (con `-` opcional) son enteros, lo demás es un símbolo en mayúsculas truncado a 15. Línea vacía: `NIL`. La línea admite hasta 500 caracteres; **pasado ese tope las teclas se ignoran sin avisar** |
+
+### Ficheros e imágenes (desde la 1.5)
+
+| función | notas |
+|---|---|
+| `(DIR)` | lista los ficheros `.LSP` y `.MLS` del disco de la unidad 8, en el orden del directorio, con sus bloques, y al final los bloques libres. Devuelve `VOID` |
+| `(SAVE "F.MLS")` | escribe una **imagen** de todo el estado (heap, símbolos, cadenas, entorno global) como fichero secuencial. Tecleado solo en el prompt **recolecta basura antes**; se niega con `ERR: not enough disk space` si la imagen no cabe (el cálculo cuenta un fichero existente del mismo nombre como espacio nuevo). Dentro de una expresión o con nombre calculado guarda sin recolectar. Un fichero existente con ese nombre se sustituye. Devuelve `T` |
+| `(RESTORE "F.MLS")` | sustituye todo el estado por la imagen. **Solo tecleado en el prompt**: dentro de una función, un fichero o un `LOAD` da `ERR: RESTORE only works typed at the prompt`. Devuelve `T` |
+
+Los nombres se pasan a mayúsculas y pueden tener de 1 a 16 caracteres sin `, : * ? = @ "`. Ambas imprimen `Saving NOMBRE` / `Restoring NOMBRE` y `Done.` (en la compilación en español, `Guardando`, `Recuperando` y `Hecho.`).
+
+**Formato de la imagen.** 30 + 8·celdas + 16·símbolos + 64·cadenas bytes: una cabecera de 28 bytes (`MYLS`, formato 1, versión 1.5, los límites de la compilación, celdas, símbolos y cadenas en uso, `GlobalEnv`, `T`), las celdas (8 bytes, marcas a cero), los nombres de los símbolos, las cadenas y una suma de comprobación de 16 bits. Se guardan todas las celdas entregadas, también las libres.
+
+**`RESTORE` se valida en una sola pasada.** La cabecera se comprueba antes de tocar nada: un fichero que no es una imagen, o hecho con otros límites, da `ERR: not a valid image` y el estado actual queda intacto. Después el estado se sustituye según se lee (toda referencia debe caer dentro de la imagen) y la suma se comprueba al final; si algo falla, la memoria se reinicia como tras `(NEW)` y dice `ERR: corrupt image; memory reset`.
+
+**Límites.** Un error de escritura a mitad de un `SAVE` deja un fichero incompleto (el anterior ya se había sustituido). La escritura de `SAVE` y el canal de errores del DOS se probaron **solo en un emulador**: no en una 1541 real ni todavía en el hardware real de un C64 Ultimate. `DIR`, `SAVE` y `RESTORE` pueden ejecutarse dentro de un `LOAD`: el fichero que se está cargando sigue abierto.
 
 `STRCAT` acepta cadenas, símbolos, enteros y racionales (`(STRCAT "a" 1/2)` da `"a1/2"`). **No acepta flotantes**: da `ERR: expected symbol/str`.
 
@@ -533,11 +560,11 @@ Lo caro es acumular estructura: 32 768 celdas se acaban antes de lo que parece s
 
 ## 16. Notas para quien toque el código
 
-**Compilación.** `make` en `SOURCE/` con Calypsi 5.18 (`--target=c64`); `make IDIOMA=es` para los mensajes en español. `make PERFIL=1` añade contadores de diagnóstico (jiffies de disco, GC y REU) que no entran en la compilación normal. Las rutas de acceso a celda están en ensamblador (`reu_celda.s`) porque con `-O2` el *cross call* de Calypsi convierte los desplazamientos en `JSR` y las hace inservibles.
+**Compilación.** `make` en `SOURCE/` con Calypsi 5.18 (`--target=c64`) y Python 3; desde la 1.5 el enlazador escribe dos ficheros raw (`mylisp64.raw` para `$0801-$9FFF` y `programHi.raw` para `$A000-$B4FF`, la memoria `programHi` de `c64-mylisp64.scm`) y `unir_prg.py` los une en el PRG, porque el formato de salida `prg` no admite dos áreas de programa. El código del módulo de ficheros va a esa segunda área con `#pragma clang section text="code_io"`. `make IDIOMA=es` para los mensajes en español. `make PERFIL=1` añade contadores de diagnóstico (jiffies de disco, GC y REU) que no entran en la compilación normal. Las rutas de acceso a celda están en ensamblador (`reu_celda.s`) porque con `-O2` el *cross call* de Calypsi convierte los desplazamientos en `JSR` y las hace inservibles.
 
 **Un banco de pruebas en PC no ve el compilador ni el hardware.** Durante el desarrollo se usó (compilando con gcc y la REU simulada como un array) para validar la lógica; esa simulación no forma parte del código publicado. Para lo que dependa de `cc6502` o del C64, el único juez es VICE o la máquina real.
 
-**La ROM de BASIC se desactiva** durante la sesión (`$01` = `$36`). Se restaura antes del `return` final de `main()`; `BYE` devuelve a BASIC. RUN/STOP+RESTORE se probó con BASIC fuera y funciona.
+**La ROM de BASIC se desactiva** durante la sesión (`$01` = `$36`). Se restaura antes del `return` final de `main()`; `BYE` devuelve a BASIC. Todo lo que está por encima de `$A000` (el código del módulo y los búferes) solo vale mientras esté fuera, así que nada de lo que se ejecuta tras ese `return` (biblioteca de C, `exit()`, sus variables) puede vivir ahí. RUN/STOP+RESTORE se probó con BASIC fuera y funciona.
 
 **Sin REU el intérprete no arranca**: lo detecta, lo dice y vuelve a BASIC (probado).
 

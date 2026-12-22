@@ -23,7 +23,12 @@ typedef enum {
 } TokenType;
 
 /* --- estado del lexer --- */
+#ifdef BUFFERS_ALTOS
+#include "ram_alta.h"
+#define Line ((char *) LINE_RAM_BASE)   /* RAM alta, ver ram_alta.h */
+#else
 extern char      Line[MAXLEN + 1];
+#endif
 extern int       Pos;              /* indice 1-based */
 extern TokenType LastType;
 extern char      LastText[MAXSTRLEN + 1];

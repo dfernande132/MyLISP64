@@ -193,6 +193,16 @@ void HeapClearMarks(CellIdx tope);
  * DeberiaDispararseGC() se llama a menudo. */
 long HeapFreeCount(void);
 
+/* --- v1.5: SAVE / RESTORE (ver io.c y heap_ops.c) --- */
+void HeapSnapCells(CellIdx base, unsigned int n, unsigned char *buf);
+void HeapSnapSyms(unsigned int base, unsigned int n, unsigned char *buf);
+void HeapSnapStrs(unsigned int base, unsigned int n, unsigned char *buf);
+void HeapRestoreBegin(CellIdx ncells, unsigned int nsy, unsigned int nst);
+int  HeapRestoreCells(CellIdx base, unsigned int n, unsigned char *buf,
+                      CellIdx ncells, unsigned int nsy, unsigned int nst);
+void HeapRestoreSyms(unsigned int base, unsigned int n, unsigned char *buf);
+void HeapRestoreStrs(unsigned int base, unsigned int n, unsigned char *buf);
+
 /* Porcentaje de celdas VIVAS (entregadas menos las que estan en la lista
  * de libres). Es aritmetica pura sobre dos contadores del heap -- ni marca
  * ni barre --, asi que vive aqui y no en gc.c. */
