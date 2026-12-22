@@ -177,9 +177,9 @@ program reaches by DMA through the registers at `$DF01-$DF0A`.
   from the interpreter itself.
 
 Limits: 32,768 cells, 512 symbols of 15 significant characters, 255 strings of 63, and 500
-characters per expression. Nested `EVAL` is limited to 6 levels and nested parentheses to 55 —
-limits inherited from the MEGA65 version, where they were measured; on the C64 they have been
-checked to be reached without a crash, but not measured again. Each reports an error instead of
+characters per expression. Nested `EVAL` is limited to 6 levels and the parser to 64 units (32 nested levels of
+parentheses) — limits inherited from the MEGA65 version, where they were measured; on the C64 they
+have been checked to be reached without a crash, but not measured again. Each reports an error instead of
 failing. `DOCS/` has the details.
 
 Built with the [Calypsi](https://www.calypsi.cc/) C compiler (`cc6502` / `ln6502`) — not cc65.
