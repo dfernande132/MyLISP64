@@ -67,6 +67,7 @@ static void reportar_error_largo(void) {
 void DoLoad(const char *nombre) {
     char nombre_disco[MAXSTRLEN + 1];
     CellIdx raiz, valor;
+    int errorEvalPrevio, errorFlagPrevio;
 
     if (cargando) {
         mostrar_error(MSG_LOAD_ANIDADO);
@@ -81,6 +82,11 @@ void DoLoad(const char *nombre) {
     }
 
     cargando = 1;
+    /* F6: los errores de las expresiones del fichero ya se mostraron
+       dentro de LOAD; no deben abortar la expresion que llamo a LOAD
+       (EvalError/ErrorFlag se restauran al salir, salvo con HeapError). */
+    errorEvalPrevio = EvalError;
+    errorFlagPrevio = ErrorFlag;
 
     INK(COLOR_INSTRUC);
     fputs_ascii(MSG_CARGANDO, stdout);
@@ -129,6 +135,8 @@ void DoLoad(const char *nombre) {
         raiz = ParseExpr();
         PT1(perfil_parse);
 
+        if (HeapError) break;   /* sin memoria: aviso unico en el prompt (main.c) */
+
         if (ErrorFlag) {
             /* El mensaje concreto ya lo mostro el lexer o el parser. Un
              * error NO aborta la carga: el resto del fichero se sigue
@@ -152,6 +160,8 @@ void DoLoad(const char *nombre) {
         (void)PT0;
         valor = Eval(raiz, GlobalEnv);
         PT1(perfil_eval);
+
+        if (HeapError) break;
 
         if (!EvalError) {
             /* Se imprime el resultado de cada expresion: en una
@@ -177,13 +187,6 @@ void DoLoad(const char *nombre) {
             CollectGarbage(T_CELL, GlobalEnv);
         }
         PT1(perfil_gcchk);
-
-        if (HeapError) {
-            /* Esto SI aborta: sin celdas no se puede seguir, y arrastrar
-             * la carga cientos de expresiones mas solo produce ruido. */
-            mostrar_error(MSG_HEAP_AGOTADO);
-            break;
-        }
     }
 #ifdef PERFIL
     }
@@ -191,6 +194,10 @@ void DoLoad(const char *nombre) {
 
     fichero_cerrar();
     cargando = 0;
+    if (!HeapError) {
+        EvalError = errorEvalPrevio;
+        ErrorFlag = errorFlagPrevio;
+    }
 
     INK(COLOR_INSTRUC);
     fputs_ascii(MSG_CARGA_COMPLETADA, stdout);

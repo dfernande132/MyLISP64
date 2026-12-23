@@ -47,7 +47,7 @@ Desde la 1.5 los nombres de los símbolos viven en la REU (antes estaban en RAM 
 | `$DF01-$DF0A` | registros de la REU |
 | página 1 | pila hardware del 6502 |
 
-Mientras el intérprete corre, `$01` vale `$36` (ROM de BASIC fuera, KERNAL y E/S dentro); se restaura al salir con `BYE`. El enlazador deja unos 1 100 B libres en el área del programa (`$0801-$9FFF`) y unos 600 B en el área del módulo (`$A000-$B4FF`); el PRG es la unión de las dos áreas con ceros entre medias (`SOURCE/unir_prg.py`). La biblioteca de C y `exit()` se quedan en el área baja: se ejecutan después de volver a conectar la ROM de BASIC.
+Mientras el intérprete corre, `$01` vale `$36` (ROM de BASIC fuera, KERNAL y E/S dentro); se restaura al salir con `BYE`. El enlazador deja unos 350 B libres en el área del programa (`$0801-$9FFF`) y unos 240 B en el área del módulo (`$A000-$B4FF`); el PRG es la unión de las dos áreas con ceros entre medias (`SOURCE/unir_prg.py`). La biblioteca de C y `exit()` se quedan en el área baja: se ejecutan después de volver a conectar la ROM de BASIC.
 
 ### Caché de celda
 
@@ -59,16 +59,16 @@ Cada acceso a una celda del heap es una transferencia DMA. Para no hacer una por
 
 | límite | valor | qué pasa al alcanzarlo |
 |---|---|---|
-| celdas del heap | **32 768** | `* HEAP EXHAUSTED *`, la evaluación se corta |
-| símbolos distintos | **512** | error; se consumen ACUMULATIVAMENTE durante la sesión |
+| celdas del heap | **32 768** | `ERR: out of memory`, la evaluación se corta y la sesión continúa |
+| símbolos distintos | **512** | `ERR: out of memory`; se consumen ACUMULATIVAMENTE durante la sesión |
 | longitud de símbolo | **15** | se trunca **en silencio** |
-| cadenas simultáneas | **255** | error al crear la siguiente |
+| cadenas simultáneas | **255** | `ERR: out of memory` al crear la siguiente |
 | longitud de cadena | **63** | se trunca en silencio |
 | caracteres por expresión | **500** | `ERR: expression too long`, la entrada se descarta |
 | enteros | ±2 147 483 647 | `ERR: overflow` (§4) |
 | `EVAL` anidado | **6** | `ERR: eval nested too deeply` (§13) |
 | paréntesis anidados | **32** (contador 64) | `ERR: expression too deeply nested` (§13) |
-| tareas simultáneas (profundidad de recursión) | **4 096** | error de pila de tareas |
+| tareas simultáneas (profundidad de recursión) | **4 096** | `ERR: out of memory` |
 
 Dos avisos que la práctica ha cobrado:
 
@@ -295,7 +295,7 @@ Son raíces: `NIL`, `T`, el entorno global y **la pila de tareas del evaluador**
 
 ### Agotamiento
 
-Si el heap se agota, se levantan `HeapError` y `ErrorFlag` y la evaluación en curso se corta de forma ordenada. En el REPL la sesión continúa; un `LOAD` se aborta.
+Si se agotan las celdas, las tablas de símbolos o de cadenas o la pila de tareas, se levantan `HeapError` y `ErrorFlag` y la evaluación en curso se corta de forma ordenada. Desde la 1.5.1 las tres causas dan el mismo mensaje, `ERR: out of memory`, y el intérprete no se cierra: en el prompt vacía la pila de tareas, borra las señales de error, ejecuta el GC y la sesión continúa. Un `LOAD` se aborta y el mensaje sale una vez en el prompt, después de `Load complete.`. Con la tabla de símbolos o de cadenas llena, cada expresión que necesite uno nuevo da el error otra vez; las que usan símbolos existentes siguen funcionando.
 
 ---
 

@@ -53,13 +53,17 @@ extern const char *MSG_DIVISION_CERO;
 extern const char *MSG_DESBORDAMIENTO;
 extern const char *MSG_TIPO_NO_EVALUABLE;
 extern const char *MSG_ESPERABA_ENTERO;
+/* 1.5.1 */
+extern const char *MSG_NOMBRE_NO_SIMBOLO;
+extern const char *MSG_FORMA_INCORRECTA;
 /* v1.5 */
 extern const char *MSG_RANDOM_RANGO;
 extern const char *MSG_FIN_ENTRADA;
 extern const char *MSG_LOAD_ESPERA_STRING;
 extern const char *MSG_REQUIERE_LISTA;
 extern const char *MSG_ESPERABA_SIMBOLO;
-extern const char *MSG_HEAP_AGOTADO;
+/* 1.5.1: celdas, tablas o pila de tareas agotadas; la sesion sigue */
+extern const char *MSG_SIN_MEMORIA;
 extern const char *MSG_STATUS_HEAP;
 extern const char *MSG_STATUS_SIMBOLOS;
 extern const char *MSG_STATUS_STRINGS;

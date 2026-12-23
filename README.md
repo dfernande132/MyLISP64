@@ -199,6 +199,17 @@ was not measured, it says so.
 
 ## Changelog
 
+**v1.5.1** — fixes found by an audit of the 1.5 core. The garbage collector could corrupt strings: after a
+collection, a live string could be overwritten by another and read back with the wrong text; strings are now
+compacted in index order. Running out of memory (cells, symbols, strings or task stack) no longer ends the
+session: it prints `ERR: out of memory` and returns to the prompt, where before the interpreter left for BASIC
+or stopped answering. Redefining a global (`DEFINE`, `DEFUN`) now reuses its binding instead of piling up a new
+one, so thousands of redefinitions no longer exhaust the heap, and a redefinition that fails for lack of memory
+keeps the previous definition. `DEFINE`, `DEFUN` and `LET` reject a name that is not a symbol
+(`ERR: expected symbol`), `COND` and `LET` reject malformed clauses and bindings (`ERR: malformed form`), `1/0`
+is a read error (`LEX ERR: zero denominator`), and an error on the last line of a file no longer cancels the
+expression that called `LOAD`. No change in the language otherwise; the limits are the same.
+
 **v1.5** — brings the C64 port to the common 1.5 language of the other MyLISP ports:
 `(CAR NIL)` and `(CDR NIL)` give `NIL`; `RANDOM` and `SEED` (xorshift32, the same sequence as the
 other ports: after `(SEED 1)`, three `(RANDOM 100)` give 69, 89, 61); `READ` and `READ-LINE` read

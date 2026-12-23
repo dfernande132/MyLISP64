@@ -16,6 +16,7 @@
 #include "entrada_multilinea.h"
 #include "help.h"
 #include "gc.h"
+#include "pila_tareas.h"
 #include "reu.h"
 #include "turbo.h"
 #include "io.h"
@@ -133,6 +134,19 @@ static int atender_comando(const char *linea) {
     return 0;
 }
 
+/* 1.5.1: agotar memoria (celdas, tablas de simbolos/cadenas o pila de
+ * tareas) ya no cierra el interprete. Un solo texto para las tres causas.
+ * Se llama solo a nivel de prompt: vacia la pila de tareas, borra las
+ * senales de error y recolecta lo que quedo suelto, y la sesion sigue. */
+static void recuperar_memoria(void) {
+    mostrar_error(MSG_SIN_MEMORIA);
+    HeapError = 0;
+    ErrorFlag = 0;
+    EvalError = 0;
+    PilaTareasInit();
+    CollectGarbage(T_CELL, GlobalEnv);
+}
+
 int main(void) {
     CellIdx raiz, valor;
     int r;
@@ -192,6 +206,11 @@ int main(void) {
 
         raiz = ParseExpr();
 
+        if (HeapError) {   /* 1.5.1: tabla de simbolos/celdas agotadas al leer */
+            recuperar_memoria();
+            continue;
+        }
+
         if (ErrorFlag) {
             /* El mensaje concreto ya lo mostro el lexer o el parser --
              * aqui solo se restaura la tinta y se sigue. Un error NO
@@ -210,6 +229,11 @@ int main(void) {
         EvalError = 0;
         if (!IoNivelSuperior(raiz, &valor)) {   /* v1.5: SAVE/RESTORE literales */
             valor = Eval(raiz, GlobalEnv);
+        }
+
+        if (HeapError) {   /* 1.5.1: sin memoria durante la evaluacion */
+            recuperar_memoria();
+            continue;
         }
 
         if (!EvalError) {
@@ -238,8 +262,7 @@ int main(void) {
         }
 
         if (HeapError) {
-            mostrar_error(MSG_HEAP_AGOTADO);
-            break;
+            recuperar_memoria();
         }
     }
 

@@ -209,11 +209,25 @@ CellIdx ExtendEnv(CellIdx params, CellIdx args, CellIdx env) {
     return Cons(frame, env);
 }
 
+/* F1: si el simbolo ya tiene enlace en el marco global se cambia su
+   valor (antes se apilaba otro enlace y el viejo no se liberaba nunca).
+   F1b: con HeapError activo el valor puede ser NIL_CELL (un constructor
+   fallo antes), asi que no se toca nada. */
 void DefineGlobal(unsigned int symidx, CellIdx valor) {
-    CellIdx binding = Cons(MakeSym(symidx), valor);
-    CellIdx frameActual = GetCar(GlobalEnv);
-    CellIdx frameNuevo = Cons(binding, frameActual);
-    SetCar(GlobalEnv, frameNuevo);
+    CellIdx frame, binding, nuevo;
+    if (HeapError) return;
+    for (frame = GetCar(GlobalEnv); GetTag(frame) == TPAIR; frame = GetCdr(frame)) {
+        binding = GetCar(frame);
+        nuevo = GetCar(binding);
+        if (GetTag(nuevo) == TSYM && GetSymIdx(nuevo) == symidx) {
+            SetCdr(binding, valor);
+            return;
+        }
+    }
+    binding = Cons(MakeSym(symidx), valor);
+    nuevo = Cons(binding, GetCar(GlobalEnv));
+    if (HeapError) return;
+    SetCar(GlobalEnv, nuevo);
 }
 
 /* Eval() es un envoltorio de una linea sobre EvalIterativo()

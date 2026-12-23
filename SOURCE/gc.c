@@ -125,31 +125,39 @@ static void CompactarStrtab(void) {
     CellIdx tope = HeapNextFree();
     CellIdx i;
     unsigned int stridx, contador;
-    unsigned char nuevo;
 
-    for (i = 0; i < MAXSTR; i++) strMap[i] = 0xFF;   /* 0xFF = aun sin remapear */
+    for (i = 0; i < MAXSTR; i++) strMap[i] = 0xFF;   /* 0xFF = ninguna celda viva la usa */
+
+    /* F7 (1.5.1): los textos se mueven en orden de INDICE, no de celda.
+     * Tras un GC las celdas se reutilizan de mayor a menor, y compactar en
+     * orden de celda podia escribir sobre un texto vivo que aun no se
+     * habia movido. Tres pasadas, sin memoria extra:
+     *   1) marcar en strMap los indices de texto que usa alguna celda viva;
+     *   2) mover los textos vivos en orden de indice ascendente (el destino
+     *      es siempre <= al origen, no pisa nada) y anotar el indice nuevo;
+     *   3) reescribir el indice en las celdas. */
+    for (i = 0; i < tope; i++) {
+        if (GetMark(i) && GetTag(i) == TSTRING) strMap[GetStrIdx(i)] = 0;
+    }
 
     contador = 0;
-    for (i = 0; i < tope; i++) {
-        if (GetMark(i) && GetTag(i) == TSTRING) {
-            stridx = GetStrIdx(i);
-            /* El valor se lee a una local y se usa desde ahi, en vez
-             * de repetir strMap[stridx] en la comparacion, la
-             * asignacion y el SetCar de abajo. */
-            nuevo = strMap[stridx];
-            if (nuevo == 0xFF) {
-                StrtabGet(stridx, buffer);
-                StrtabPut(contador, buffer);
-                nuevo = (unsigned char)contador;
-                strMap[stridx] = nuevo;
-                contador++;
-            }
-            /* SetCar escribe el campo donde vive el StrIdx (los mismos
-             * dos bytes: los accesores son tag-agnosticos, heap_ops.h) */
-            SetCar(i, (CellIdx)nuevo);
+    for (stridx = 0; stridx < nstrs; stridx++) {
+        if (strMap[stridx] != 0xFF) {
+            StrtabGet(stridx, buffer);
+            StrtabPut(contador, buffer);
+            strMap[stridx] = (unsigned char)contador;
+            contador++;
         }
     }
     nstrs = contador;
+
+    for (i = 0; i < tope; i++) {
+        if (GetMark(i) && GetTag(i) == TSTRING) {
+            /* SetCar escribe el campo donde vive el StrIdx (los mismos
+             * dos bytes: los accesores son tag-agnosticos, heap_ops.h) */
+            SetCar(i, (CellIdx)strMap[GetStrIdx(i)]);
+        }
+    }
 }
 
 /* Contadores del GC. Existen porque el

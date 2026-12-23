@@ -47,7 +47,7 @@ Since 1.5 the symbol names live in the REU (they were in RAM under the BASIC ROM
 | `$DF01-$DF0A` | REU registers |
 | page 1 | 6502 hardware stack |
 
-While the interpreter runs, `$01` is `$36` (BASIC ROM out, KERNAL and I/O in); it is restored on exit with `BYE`. The linker leaves about 1,100 B free in the program area (`$0801-$9FFF`) and about 600 B in the module area (`$A000-$B4FF`); the PRG is the two areas joined with zeros in between (`SOURCE/unir_prg.py`). The C library and `exit()` stay in the lower area: they run after the BASIC ROM is switched back in.
+While the interpreter runs, `$01` is `$36` (BASIC ROM out, KERNAL and I/O in); it is restored on exit with `BYE`. The linker leaves about 350 B free in the program area (`$0801-$9FFF`) and about 240 B in the module area (`$A000-$B4FF`); the PRG is the two areas joined with zeros in between (`SOURCE/unir_prg.py`). The C library and `exit()` stay in the lower area: they run after the BASIC ROM is switched back in.
 
 ### Cell cache
 
@@ -59,16 +59,16 @@ Every access to a heap cell is a DMA transfer. To avoid one per access, there is
 
 | limit | value | what happens when reached |
 |---|---|---|
-| heap cells | **32,768** | `* HEAP EXHAUSTED *`, evaluation is cut off |
-| distinct symbols | **512** | error; they are consumed CUMULATIVELY during the session |
+| heap cells | **32,768** | `ERR: out of memory`, evaluation is cut off, the session continues |
+| distinct symbols | **512** | `ERR: out of memory`; they are consumed CUMULATIVELY during the session |
 | symbol length | **15** | truncated **silently** |
-| simultaneous strings | **255** | error when creating the next one |
+| simultaneous strings | **255** | `ERR: out of memory` when creating the next one |
 | string length | **63** | truncated silently |
 | characters per expression | **500** | `ERR: expression too long`, the input is discarded |
 | integers | ±2,147,483,647 | `ERR: overflow` (§4) |
 | nested `EVAL` | **6** | `ERR: eval nested too deeply` (§13) |
 | nested parentheses | **32** (counter 64) | `ERR: expression too deeply nested` (§13) |
-| simultaneous tasks (recursion depth) | **4,096** | task stack error |
+| simultaneous tasks (recursion depth) | **4,096** | `ERR: out of memory` |
 
 Two warnings that practice has charged for:
 
@@ -295,7 +295,7 @@ The roots are: `NIL`, `T`, the global environment and **the evaluator's task sta
 
 ### Exhaustion
 
-If the heap runs out, `HeapError` and `ErrorFlag` are raised and the evaluation in progress is cut off in an orderly way. In the REPL the session continues; a `LOAD` is aborted.
+Running out of cells, of symbols or strings, or of task stack raises `HeapError` and `ErrorFlag` and the evaluation in progress is cut off in an orderly way. Since 1.5.1 all three causes give the same message, `ERR: out of memory`, and the interpreter does not close: at the prompt it empties the task stack, clears the error flags, runs the GC and the session continues. A `LOAD` is aborted and the message appears once at the prompt, after `Load complete.`. With the symbol or string table full, every expression that needs a new one gives the error again; those that use existing ones still work.
 
 ---
 

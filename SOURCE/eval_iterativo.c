@@ -34,6 +34,21 @@
 #define SIM_LOAD    16
 #define SIM_COUNT   17
 
+/* F4/F4b: forma de COND (lista de clausulas) y de LET (lista de
+   ligaduras). Devuelve 0 si esta bien o el mensaje de error. En COND una
+   clausula puede ser NIL; en LET cada ligadura es una lista con la
+   variable (simbolo) en el car. */
+static const char *ValidarCondLet(int esLet, CellIdx l) {
+    CellIdx e;
+    while (GetTag(l) == TPAIR) {
+        e = GetCar(l);
+        if (GetTag(e) != TPAIR && (esLet || GetTag(e) != TNIL)) return MSG_FORMA_INCORRECTA;
+        if (esLet && GetTag(GetCar(e)) != TSYM) return MSG_NOMBRE_NO_SIMBOLO;
+        l = GetCdr(l);
+    }
+    return GetTag(l) == TNIL ? 0 : MSG_FORMA_INCORRECTA;
+}
+
 static unsigned int cacheSimbolos[SIM_COUNT];
 static int cacheSimbolosListo = 0;
 
@@ -193,9 +208,15 @@ CellIdx EvalIterativo(CellIdx exprInicial, CellIdx envInicial) {
                         CellIdx nombre = GetCar(resto);
                         CellIdx params = GetCar(GetCdr(resto));
                         CellIdx cuerpo = GetCdr(GetCdr(resto));
-                        CellIdx closure = MakeClosure(params, cuerpo, env);
-                        DefineGlobal(GetSymIdx(nombre), closure);
-                        valorEntregado = nombre;
+                        if (GetTag(nombre) != TSYM) {
+                            EvalError = 1;
+                            mostrar_error(MSG_NOMBRE_NO_SIMBOLO);
+                            valorEntregado = NIL_CELL;
+                        } else {
+                            CellIdx closure = MakeClosure(params, cuerpo, env);
+                            DefineGlobal(GetSymIdx(nombre), closure);
+                            valorEntregado = nombre;
+                        }
                         entregaDirecta = 1;
                     } else if (esSimbolo &&
                                (simb == Simbolo(SIM_STATUS) || simb == Simbolo(SIM_CLEAN) ||
@@ -218,8 +239,16 @@ CellIdx EvalIterativo(CellIdx exprInicial, CellIdx envInicial) {
                     } else if (esSimbolo && simb == Simbolo(SIM_LET)) {
                         CellIdx bindings = GetCar(resto);
                         CellIdx cuerpo = GetCdr(resto);
-                        PilaTareasMutarCima(TAREA_LET_ESPERANDO_BINDINGS, cuerpo, env, 0);
-                        PilaTareasEmpujar(TAREA_LET_BINDINGS, bindings, NIL_CELL, env);
+                        const char *msg = ValidarCondLet(1, bindings);
+                        if (msg) {
+                            EvalError = 1;
+                            mostrar_error(msg);
+                            valorEntregado = NIL_CELL;
+                            entregaDirecta = 1;
+                        } else {
+                            PilaTareasMutarCima(TAREA_LET_ESPERANDO_BINDINGS, cuerpo, env, 0);
+                            PilaTareasEmpujar(TAREA_LET_BINDINGS, bindings, NIL_CELL, env);
+                        }
                     } else if (esSimbolo && simb == Simbolo(SIM_PROGN)) {
                         PilaTareasMutarCima(TAREA_SECUENCIA, resto, env, 0);
                         /* modo se queda en PROCESAR */
@@ -242,6 +271,11 @@ CellIdx EvalIterativo(CellIdx exprInicial, CellIdx envInicial) {
                         if (GetTag(resto) != TPAIR) {
                             valorEntregado = NIL_CELL;   /* (COND) sin clausulas = NIL */
                             entregaDirecta = 1;
+                        } else if (ValidarCondLet(0, resto)) {
+                            EvalError = 1;
+                            mostrar_error(MSG_FORMA_INCORRECTA);
+                            valorEntregado = NIL_CELL;
+                            entregaDirecta = 1;
                         } else {
                             CellIdx primeraClausula = GetCar(resto);
                             CellIdx restoClausulas = GetCdr(resto);
@@ -252,8 +286,15 @@ CellIdx EvalIterativo(CellIdx exprInicial, CellIdx envInicial) {
                     } else if (esSimbolo && simb == Simbolo(SIM_DEFINE)) {
                         CellIdx nombre = GetCar(resto);
                         CellIdx valexpr = GetCar(GetCdr(resto));
-                        PilaTareasMutarCima(TAREA_DEFINE_ESPERANDO, nombre, 0, 0);
-                        PilaTareasEmpujar(TAREA_EVAL_EXPR, valexpr, env, 0);
+                        if (GetTag(nombre) != TSYM) {
+                            EvalError = 1;
+                            mostrar_error(MSG_NOMBRE_NO_SIMBOLO);
+                            valorEntregado = NIL_CELL;
+                            entregaDirecta = 1;
+                        } else {
+                            PilaTareasMutarCima(TAREA_DEFINE_ESPERANDO, nombre, 0, 0);
+                            PilaTareasEmpujar(TAREA_EVAL_EXPR, valexpr, env, 0);
+                        }
                     } else if (esSimbolo && simb == Simbolo(SIM_LOAD)) {
                         /* (LOAD "fichero") o (LOAD nombre) -- el
                            argumento se inspecciona en crudo, SIN

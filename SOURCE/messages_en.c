@@ -29,7 +29,7 @@ const char *MSG_ESPERABA_ENTERO          = "ERR: expected integer";
 const char *MSG_LOAD_ESPERA_STRING       = "ERR: LOAD needs name";
 const char *MSG_REQUIERE_LISTA           = "ERR: expected list";
 const char *MSG_ESPERABA_SIMBOLO         = "ERR: expected symbol/str";
-const char *MSG_HEAP_AGOTADO             = "* HEAP EXHAUSTED *";
+const char *MSG_SIN_MEMORIA              = "ERR: out of memory";
 const char *MSG_STATUS_HEAP              = "Heap: ";
 const char *MSG_STATUS_SIMBOLOS          = "Symbols: ";
 const char *MSG_STATUS_STRINGS           = "Strings: ";
@@ -49,6 +49,10 @@ const char *MSG_NEW_CANCELADO            = "Cancelled.";
 const char *MSG_RANDOM_RANGO = "ERR: RANDOM needs an integer > 0";
 const char *MSG_FIN_ENTRADA = "ERR: end of input";
 const char *MSG_EXPRESION_LARGA = "ERR: expression too long";
+
+/* --- 1.5.1 --- */
+const char *MSG_NOMBRE_NO_SIMBOLO = "ERR: expected symbol";
+const char *MSG_FORMA_INCORRECTA  = "ERR: malformed form";
 
 /* --- LOAD --- */
 const char *MSG_CARGANDO            = "Loading ";

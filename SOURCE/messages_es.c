@@ -29,7 +29,7 @@ const char *MSG_ESPERABA_ENTERO          = "ERR: se esperaba entero";
 const char *MSG_LOAD_ESPERA_STRING       = "ERR: LOAD necesita nombre";
 const char *MSG_REQUIERE_LISTA           = "ERR: se esperaba lista";
 const char *MSG_ESPERABA_SIMBOLO         = "ERR: se esperaba simbolo/txt";
-const char *MSG_HEAP_AGOTADO             = "* HEAP AGOTADO *";
+const char *MSG_SIN_MEMORIA              = "ERR: memoria agotada";
 const char *MSG_STATUS_HEAP              = "Heap: ";
 const char *MSG_STATUS_SIMBOLOS          = "Simbolos: ";
 const char *MSG_STATUS_STRINGS           = "Textos: ";
@@ -49,6 +49,10 @@ const char *MSG_NEW_CANCELADO            = "Cancelado.";
 const char *MSG_RANDOM_RANGO = "ERR: RANDOM necesita un entero > 0";
 const char *MSG_FIN_ENTRADA = "ERR: fin de la entrada";
 const char *MSG_EXPRESION_LARGA = "ERR: expresion demasiado larga";
+
+/* --- 1.5.1 --- */
+const char *MSG_NOMBRE_NO_SIMBOLO = "ERR: se esperaba simbolo";
+const char *MSG_FORMA_INCORRECTA  = "ERR: forma incorrecta";
 
 /* --- LOAD --- */
 const char *MSG_CARGANDO            = "Cargando ";

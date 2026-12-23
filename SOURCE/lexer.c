@@ -250,6 +250,11 @@ void NextToken(void) {
                 strcpy(LastText, "DESBORDAMIENTO");
                 return;
             }
+            if (denpart == 0) {
+                LastType = TOK_ERROR;
+                strcpy(LastText, "zero denominator");
+                return;
+            }
             LastType   = TOK_RAT;
             LastRatNum = numpart;
             LastRatDen = denpart;
