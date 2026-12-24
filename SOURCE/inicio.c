@@ -1,4 +1,4 @@
-#include <stdio.h>
+#include "consola.h"
 #include "petscii_display.h"
 #include <stdint.h>
 #include "inicio.h"
@@ -41,52 +41,52 @@ void mostrar_inicio(void) {
     *(volatile uint8_t *)0xD020UL = BORDE;
     *(volatile uint8_t *)0xD021UL = FONDO;
 
-    putchar((char)PETSCII_CLR);
+    con_putchar((char)PETSCII_CLR);
 
-    putchar('\n');
+    con_putchar('\n');
 
     if (!volcar_fichero(BANNER_FICHERO, 0)) {
         /* Sin BANNER.INI: nombre en texto plano, con la tinta del logo.
          */
         INK(COLOR_TITULO);
-        fputs_ascii(MSG_BANNER_RESPALDO, stdout);
-        putchar('\n');
+        fputs_ascii(MSG_BANNER_RESPALDO);
+        con_putchar('\n');
         INK(COLOR_ENTRADA);
     }
 
-    putchar('\n');
+    con_putchar('\n');
 
     /* Subtitulo: es la linea que dice QUE es esto, asi que va en la
      * tinta de mas contraste de la pantalla (blanco sobre gris oscuro). */
     INK(COLOR_SUBTITULO);
-    fputs_ascii(MSG_TITULO, stdout);
-    putchar('\n');
+    fputs_ascii(MSG_TITULO);
+    con_putchar('\n');
 
     /* Sello: version y procedencia. Es metadato -- se lee una vez y no
      * debe competir con el subtitulo, de ahi el gris claro. */
     INK(COLOR_VERSION);
-    fputs_ascii(MSG_VERSION, stdout);
-    putchar('\n');
+    fputs_ascii(MSG_VERSION);
+    con_putchar('\n');
     INK(COLOR_COPYRIGHT);
-    fputs_ascii(MSG_COPYRIGHT, stdout);
-    putchar('\n');
+    fputs_ascii(MSG_COPYRIGHT);
+    con_putchar('\n');
 
     /* Lo que se LEE del hardware y conviene tener a la vista: el tamano
      * de la REU encontrada. La mide main() antes de llamar aqui
      * (reu_bancos() escribe en la REU y solo puede ir al arrancar);
      * bancos de 64 KB, de ahi el desplazamiento de 6. */
     INK(COLOR_VERSION);
-    fputs_ascii(MSG_REU_PREFIJO, stdout);
+    fputs_ascii(MSG_REU_PREFIJO);
     print_udec((unsigned long)ReuBancos << 6);
-    fputs_ascii(MSG_REU_KB, stdout);
-    fputs_ascii(MSG_CPU_ARRANQUE, stdout);
+    fputs_ascii(MSG_REU_KB);
+    fputs_ascii(MSG_CPU_ARRANQUE);
     print_udec((unsigned long)CpuMhz);
-    fputs_ascii(MSG_CPU_MHZ, stdout);
-    putchar('\n');
-    fputs_ascii(MSG_TURBO_AVISO, stdout);
-    putchar('\n');
+    fputs_ascii(MSG_CPU_MHZ);
+    con_putchar('\n');
+    fputs_ascii(MSG_TURBO_AVISO);
+    con_putchar('\n');
 
-    putchar('\n');
+    con_putchar('\n');
 
     /* Instrucciones: es lo unico que un usuario nuevo TIENE que leer,
      * asi que van tambien en la tinta fuerte, no en COLOR_INSTRUC
@@ -94,11 +94,11 @@ void mostrar_inicio(void) {
      * esta porque main.c lo usa para otras cosas -- ver la nota de
      * colors.h. */
     INK(COLOR_SUBTITULO);
-    fputs_ascii(MSG_INSTRUCCIONES, stdout);
-    putchar('\n');
-    fputs_ascii(MSG_ESCRIBE_BYE, stdout);
-    putchar('\n');
-    putchar('\n');
+    fputs_ascii(MSG_INSTRUCCIONES);
+    con_putchar('\n');
+    fputs_ascii(MSG_ESCRIBE_BYE);
+    con_putchar('\n');
+    con_putchar('\n');
 
     INK(COLOR_ENTRADA);
 }

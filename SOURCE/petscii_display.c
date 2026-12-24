@@ -1,5 +1,6 @@
 #include <stdint.h>
 #include "petscii_display.h"
+#include "consola.h"
 
 char ascii_a_petscii_pantalla(char c) {
     unsigned char uc = (unsigned char)c;
@@ -12,9 +13,9 @@ char ascii_a_petscii_pantalla(char c) {
     return c;
 }
 
-void fputs_ascii(const char *s, FILE *out) {
+void fputs_ascii(const char *s) {
     while (*s != '\0') {
-        putc(ascii_a_petscii_pantalla(*s), out);
+        con_putchar(ascii_a_petscii_pantalla(*s));
         s++;
     }
 }
@@ -27,6 +28,6 @@ void fputs_ascii(const char *s, FILE *out) {
  * una pulsacion accidental no deje la pantalla en mayusculas/graficos
  * (comportamiento documentado del KERNAL del C64). */
 void c64_set_lowercase_charset(void) {
-    putchar(14);
-    putchar(8);
+    con_putchar(14);
+    con_putchar(8);
 }

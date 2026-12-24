@@ -1,5 +1,6 @@
 #include <string.h>
 #include "lexer.h"
+#include "messages.h"
 
 #ifndef BUFFERS_ALTOS
 char      Line[MAXLEN + 1];
@@ -230,7 +231,7 @@ void NextToken(void) {
         errcode = SValIntRange(start, Pos, &numpart);
         if (errcode == -1) {
             LastType = TOK_ERROR;
-            strcpy(LastText, "DESBORDAMIENTO");
+            strcpy(LastText, MSG_LEX_DESBORDAMIENTO);
             return;
         }
         if (negative) numpart = -numpart;
@@ -247,7 +248,7 @@ void NextToken(void) {
             errcode = SValIntRange(start, Pos, &denpart);
             if (errcode == -1) {
                 LastType = TOK_ERROR;
-                strcpy(LastText, "DESBORDAMIENTO");
+                strcpy(LastText, MSG_LEX_DESBORDAMIENTO);
                 return;
             }
             if (denpart == 0) {

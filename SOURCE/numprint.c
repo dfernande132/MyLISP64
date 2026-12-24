@@ -1,4 +1,4 @@
-#include <stdio.h>
+#include "consola.h"
 #include "numprint.h"
 
 void print_udec(unsigned long v) {
@@ -6,7 +6,7 @@ void print_udec(unsigned long v) {
     int i = 0;
 
     if (v == 0) {
-        putchar('0');
+        con_putchar('0');
         return;
     }
     while (v > 0 && i < (int)sizeof(digits)) {
@@ -14,13 +14,13 @@ void print_udec(unsigned long v) {
         v /= 10;
     }
     while (i > 0) {
-        putchar(digits[--i]);
+        con_putchar(digits[--i]);
     }
 }
 
 void print_dec(long v) {
     if (v < 0) {
-        putchar('-');
+        con_putchar('-');
         /* Ojo: -LONG_MIN desborda un long con signo. No nos protegemos
          * de ese caso extremo aqui porque el lexer ya rechaza cualquier
          * entero que se acerque a MAXLONG con LEXERR_INT_OVERFLOW antes
@@ -37,19 +37,19 @@ void print_float_dec(float v, unsigned char decimales) {
     unsigned char i;
 
     if (v < 0.0f) {
-        putchar('-');
+        con_putchar('-');
         v = -v;
     }
     ip = (long)v;
     print_udec((unsigned long)ip);
-    putchar('.');
+    con_putchar('.');
 
     frac = v - (float)ip;
     for (i = 0; i < decimales; i++) {
         int digit;
         frac *= 10.0f;
         digit = (int)frac;
-        putchar((char)('0' + digit));
+        con_putchar((char)('0' + digit));
         frac -= (float)digit;
     }
 }

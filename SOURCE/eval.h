@@ -3,6 +3,22 @@
 
 #include "heap_ops.h"
 
+/* Indices de symtab de los simbolos que eval_init() interna al arrancar
+ * (ver NOMBRES_INICIALES en eval.c: mismo orden). */
+enum {
+    SYM_T = 1, SYM_NIL,
+    SYM_PLUS, SYM_MINUS, SYM_TIMES, SYM_DIVIDE,
+    SYM_EQUALS, SYM_LT, SYM_GT, SYM_LE, SYM_GE,
+    SYM_CAR, SYM_CDR, SYM_CONS, SYM_ATOM, SYM_EQ, SYM_NOT,
+    SYM_LIST, SYM_APPEND, SYM_EQUAL, SYM_NULL,
+    SYM_EVAL,
+    SYM_NUMBERP, SYM_SYMBOLP, SYM_LISTP,
+    SYM_PRINT, SYM_DISPLAY, SYM_NEWLINE, SYM_VOID,
+    SYM_DIV, SYM_MOD,
+    SYM_SYMNAME, SYM_STRLT, SYM_STRCAT,
+    SYM_RANDOM, SYM_SEED, SYM_READ, SYM_READLINE, SYM_DIR, SYM_SAVE, SYM_RESTORE
+};
+
 extern int EvalError;
 extern CellIdx GlobalEnv;
 extern CellIdx T_CELL;

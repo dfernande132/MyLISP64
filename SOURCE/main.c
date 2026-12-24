@@ -1,4 +1,4 @@
-#include <stdio.h>
+#include <stddef.h>
 #include <stdint.h>
 #include "petscii_display.h"
 #include "errores.h"
@@ -15,6 +15,7 @@
 #include "eval.h"
 #include "entrada_multilinea.h"
 #include "help.h"
+#include "fileio.h"
 #include "gc.h"
 #include "pila_tareas.h"
 #include "reu.h"
@@ -88,7 +89,7 @@ int leer_teclado(char *destino, int max) {
 
 static void anunciar_prompt(int continuando) {
     INK(COLOR_PROMPT);
-    fputs_ascii(continuando ? MSG_PROMPT_CONTINUA : MSG_PROMPT_REPL, stdout);
+    fputs_ascii(continuando ? MSG_PROMPT_CONTINUA : MSG_PROMPT_REPL);
     INK(COLOR_ENTRADA);
 }
 
@@ -119,15 +120,15 @@ static int atender_comando(const char *linea) {
         int t = turbo_activar();
         INK(COLOR_INSTRUC);
         if (t == TURBO_HECHO) {
-            fputs_ascii(MSG_TURBO_OK, stdout);
+            fputs_ascii(MSG_TURBO_OK);
             print_udec((unsigned long)cpu_mhz());
-            fputs_ascii(MSG_CPU_MHZ, stdout);
+            fputs_ascii(MSG_CPU_MHZ);
         } else if (t == TURBO_SIN_EFECTO) {
-            fputs_ascii(MSG_TURBO_SINEFECTO, stdout);
+            fputs_ascii(MSG_TURBO_SINEFECTO);
         } else {
-            fputs_ascii(MSG_TURBO_NO, stdout);
+            fputs_ascii(MSG_TURBO_NO);
         }
-        putchar('\n');
+        con_putchar('\n');
         INK(COLOR_ENTRADA);
         return 2;
     }
@@ -159,14 +160,14 @@ int main(void) {
      * tocado nada. Los dos mensajes van en MAYUSCULAS en los dos idiomas y
      * por fputs_ascii() como todos. */
     if (!reu_presente()) {
-        fputs_ascii(MSG_REU_AUSENTE, stdout);
-        putchar('\n');
+        fputs_ascii(MSG_REU_AUSENTE);
+        con_putchar('\n');
         return 0;
     }
     ReuBancos = reu_bancos();
     if (ReuBancos < REU_BANCOS_NECESARIOS) {
-        fputs_ascii(MSG_REU_PEQUENA, stdout);
-        putchar('\n');
+        fputs_ascii(MSG_REU_PEQUENA);
+        con_putchar('\n');
         return 0;
     }
     reu_init();
@@ -243,7 +244,7 @@ int main(void) {
             if (!EsVoid(valor)) {
                 INK(COLOR_RESULTADO);
                 PrintExpr(valor);
-                putchar('\n');
+                con_putchar('\n');
                 INK(COLOR_ENTRADA);
             }
         }
@@ -267,11 +268,12 @@ int main(void) {
     }
 
     INK(COLOR_INSTRUC);
-    putchar('\n');
-    fputs_ascii(MSG_HASTA_PRONTO, stdout);
-    putchar('\n');
+    con_putchar('\n');
+    fputs_ascii(MSG_HASTA_PRONTO);
+    con_putchar('\n');
     INK(COLOR_ENTRADA);
 
+    fichero_fin();
     PUERTO_CPU = puerto_al_entrar;   /* BASIC otra vez dentro */
     return 0;
 }

@@ -1,4 +1,4 @@
-# MyLISP64 v1.5 — Technical Reference
+# MyLISP64 v1.5.2 — Technical Reference
 
 A LISP interpreter for the **Commodore 64 with a REU**, written in C and compiled with Calypsi (`cc6502`/`ln6502`).
 
@@ -47,7 +47,7 @@ Since 1.5 the symbol names live in the REU (they were in RAM under the BASIC ROM
 | `$DF01-$DF0A` | REU registers |
 | page 1 | 6502 hardware stack |
 
-While the interpreter runs, `$01` is `$36` (BASIC ROM out, KERNAL and I/O in); it is restored on exit with `BYE`. The linker leaves about 350 B free in the program area (`$0801-$9FFF`) and about 240 B in the module area (`$A000-$B4FF`); the PRG is the two areas joined with zeros in between (`SOURCE/unir_prg.py`). The C library and `exit()` stay in the lower area: they run after the BASIC ROM is switched back in.
+While the interpreter runs, `$01` is `$36` (BASIC ROM out, KERNAL and I/O in); it is restored on exit with `BYE`. The linker leaves about 5,100 B free in the program area (`$0801-$9FFF`) and about 470 B in the module area (`$A000-$B4FF`); the PRG is the two areas joined with zeros in between (`SOURCE/unir_prg.py`). The C library and `exit()` stay in the lower area: they run after the BASIC ROM is switched back in.
 
 ### Cell cache
 
@@ -313,6 +313,8 @@ Running out of cells, of symbols or strings, or of task stack raises `HeapError`
 
 **Native 40-column screen**, no 80-column mode.
 
+Because of the 40 columns, some error messages are shorter than in other MyLISP ports, so that they fit on one line: `ERR: RESTORE only works at the prompt` (elsewhere `... only works typed at the prompt`), and in the Spanish build the `RESTORE`, `RESTORE`/`SAVE` file name, corrupt image and file not found messages. A very long piece of data appended to a message can still wrap.
+
 ---
 
 ## 11. `LOAD` and the disk
@@ -404,7 +406,7 @@ The collector runs during a `LOAD`, between expressions, with the same 80 % thre
 |---|---|
 | `(DIR)` | lists the `.LSP` and `.MLS` files of the disk in drive 8, in directory order, with their blocks, and the free blocks at the end. Returns `VOID` |
 | `(SAVE "F.MLS")` | writes an **image** of the whole state (heap, symbols, strings, global environment) as a sequential file. Typed alone at the prompt it **collects garbage first**; it refuses with `ERR: not enough disk space` if the image does not fit (the free-space test counts an existing file of the same name as new space). Inside an expression or with a computed name it saves without collecting. An existing file of that name is replaced. Returns `T` |
-| `(RESTORE "F.MLS")` | replaces the whole state with the image. **Only typed at the prompt**: inside a function, a file or a `LOAD` it gives `ERR: RESTORE only works typed at the prompt`. Returns `T` |
+| `(RESTORE "F.MLS")` | replaces the whole state with the image. **Only typed at the prompt**: inside a function, a file or a `LOAD` it gives `ERR: RESTORE only works at the prompt`. Returns `T` |
 
 The names are converted to upper case and may be 1 to 16 characters without `, : * ? = @ "`. Both print `Saving NAME` / `Restoring NAME` and `Done.`.
 
@@ -412,7 +414,7 @@ The names are converted to upper case and may be 1 to 16 characters without `, :
 
 **`RESTORE` is validated in one pass.** The header is checked before touching anything: a file that is not an image, or one made with other limits, gives `ERR: not a valid image` and the current state is untouched. After that the state is replaced as the data are read (every reference must fall inside the image) and the checksum is checked at the end; if anything fails the memory is reset as after `(NEW)` and it says `ERR: corrupt image; memory reset`.
 
-**Limits.** A write error in the middle of a `SAVE` leaves an incomplete file (the old one has already been replaced). `SAVE`'s write path and the DOS error channel were tested **in an emulator only**: not on a real 1541 and not yet on the real hardware of a C64 Ultimate. `DIR`, `SAVE` and `RESTORE` can run inside a `LOAD`: the file being loaded stays open.
+**Limits.** A write error in the middle of a `SAVE` leaves an incomplete file (the old one has already been replaced). `SAVE`'s write path and the DOS error channel were tested **in an emulator only**: not on a real 1541 and not yet on the real hardware of a C64 Ultimate. `DIR` and `SAVE` can run inside a `LOAD`: the loader closes its file, does the operation, reopens it and skips what it had already read, so each such call takes longer the further into the file it is (`RESTORE` there gives its prompt-only error and the load goes on). If the file cannot be reopened (the disk was changed), it says `ERR: disk error` and the rest of the file is not evaluated.
 
 `STRCAT` accepts strings, symbols, integers and rationals (`(STRCAT "a" 1/2)` gives `"a1/2"`). **It does not accept floats**: it gives `ERR: expected symbol/str`.
 

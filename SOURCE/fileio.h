@@ -64,11 +64,12 @@ void fichero_cerrar(void);
 int fichero_abrir_sec(const char *nombre, unsigned char dispositivo,
                       unsigned char secundaria);
 
-/* Lector anidado: para leer otro fichero (directorio, imagen) mientras un LOAD
- * tiene el suyo abierto. Siempre por pares: apilar, abrir/leer, desapilar
- * (que cierra el anidado y deja el del LOAD como estaba). */
+/* Para leer otro fichero (el directorio, una imagen) mientras un LOAD tiene
+ * el suyo abierto. Siempre por pares: apilar (cierra el del LOAD), abrir y
+ * leer, desapilar (cierra el segundo, reabre el del LOAD y salta lo ya
+ * leido). Solo se puede llamar entre dos lineas del LOAD. */
 void fichero_apilar(void);
-void fichero_desapilar(void);
+int fichero_desapilar(void);    /* 0: no se pudo reabrir el del LOAD */
 
 /* Lee hasta 'n' bytes SIN interpretar nada (a diferencia de
  * fichero_leer_linea). Devuelve cuantos entrego; menos de 'n' = fin de
@@ -87,5 +88,9 @@ int fichero_escribir(const unsigned char *origen, unsigned int n);
  * Devuelve 1 si el DOS dice OK (codigo < 20), 0 si no. Es la UNICA forma
  * de enterarse de disco lleno, disco protegido, etc. */
 int fichero_escribir_cerrar(void);
+
+/* Cierra el canal de errores, abierto desde el primer SAVE. Llamar al salir,
+ * con BASIC aun desconectado (el codigo esta en $A000+). */
+void fichero_fin(void);
 
 #endif

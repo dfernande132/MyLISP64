@@ -4,7 +4,7 @@
 /* =========================================================================
  * MyLISP64 - Impresion de numeros sin printf()
  * =========================================================================
- * Se imprime con putchar() y aritmetica a mano en vez de printf(): asi no
+ * Se imprime con con_putchar() y aritmetica a mano en vez de printf(): asi no
  * se arrastra el formateador de la biblioteca de C, que ocupa kilobytes de
  * programa que en el C64 no sobran.
  * ========================================================================= */

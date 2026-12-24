@@ -1,4 +1,4 @@
-# MyLISP64 v1.5 — Referencia técnica
+# MyLISP64 v1.5.2 — Referencia técnica
 
 Un intérprete de LISP para el **Commodore 64 con REU**, escrito en C y compilado con Calypsi (`cc6502`/`ln6502`).
 
@@ -47,7 +47,7 @@ Desde la 1.5 los nombres de los símbolos viven en la REU (antes estaban en RAM 
 | `$DF01-$DF0A` | registros de la REU |
 | página 1 | pila hardware del 6502 |
 
-Mientras el intérprete corre, `$01` vale `$36` (ROM de BASIC fuera, KERNAL y E/S dentro); se restaura al salir con `BYE`. El enlazador deja unos 350 B libres en el área del programa (`$0801-$9FFF`) y unos 240 B en el área del módulo (`$A000-$B4FF`); el PRG es la unión de las dos áreas con ceros entre medias (`SOURCE/unir_prg.py`). La biblioteca de C y `exit()` se quedan en el área baja: se ejecutan después de volver a conectar la ROM de BASIC.
+Mientras el intérprete corre, `$01` vale `$36` (ROM de BASIC fuera, KERNAL y E/S dentro); se restaura al salir con `BYE`. El enlazador deja unos 5 100 B libres en el área del programa (`$0801-$9FFF`) y unos 470 B en el área del módulo (`$A000-$B4FF`); el PRG es la unión de las dos áreas con ceros entre medias (`SOURCE/unir_prg.py`). La biblioteca de C y `exit()` se quedan en el área baja: se ejecutan después de volver a conectar la ROM de BASIC.
 
 ### Caché de celda
 
@@ -313,6 +313,8 @@ Si se agotan las celdas, las tablas de símbolos o de cadenas o la pila de tarea
 
 **Pantalla de 40 columnas nativas**, sin modo de 80.
 
+Por las 40 columnas, algunos mensajes de error son más cortos que en otros ports de MyLISP, para que quepan en una línea: `ERR: RESTORE only works at the prompt` (en los demás, `... only works typed at the prompt`), y en la compilación en español los de `RESTORE`, nombre de fichero de `RESTORE`/`SAVE`, imagen corrupta y fichero no encontrado. Un dato muy largo añadido a un mensaje todavía puede partir la línea.
+
 ---
 
 ## 11. `LOAD` y el disco
@@ -404,7 +406,7 @@ El recolector corre durante un `LOAD`, entre expresiones, con el mismo umbral de
 |---|---|
 | `(DIR)` | lista los ficheros `.LSP` y `.MLS` del disco de la unidad 8, en el orden del directorio, con sus bloques, y al final los bloques libres. Devuelve `VOID` |
 | `(SAVE "F.MLS")` | escribe una **imagen** de todo el estado (heap, símbolos, cadenas, entorno global) como fichero secuencial. Tecleado solo en el prompt **recolecta basura antes**; se niega con `ERR: not enough disk space` si la imagen no cabe (el cálculo cuenta un fichero existente del mismo nombre como espacio nuevo). Dentro de una expresión o con nombre calculado guarda sin recolectar. Un fichero existente con ese nombre se sustituye. Devuelve `T` |
-| `(RESTORE "F.MLS")` | sustituye todo el estado por la imagen. **Solo tecleado en el prompt**: dentro de una función, un fichero o un `LOAD` da `ERR: RESTORE only works typed at the prompt`. Devuelve `T` |
+| `(RESTORE "F.MLS")` | sustituye todo el estado por la imagen. **Solo tecleado en el prompt**: dentro de una función, un fichero o un `LOAD` da `ERR: RESTORE only works at the prompt`. Devuelve `T` |
 
 Los nombres se pasan a mayúsculas y pueden tener de 1 a 16 caracteres sin `, : * ? = @ "`. Ambas imprimen `Saving NOMBRE` / `Restoring NOMBRE` y `Done.` (en la compilación en español, `Guardando`, `Recuperando` y `Hecho.`).
 
@@ -412,7 +414,7 @@ Los nombres se pasan a mayúsculas y pueden tener de 1 a 16 caracteres sin `, : 
 
 **`RESTORE` se valida en una sola pasada.** La cabecera se comprueba antes de tocar nada: un fichero que no es una imagen, o hecho con otros límites, da `ERR: not a valid image` y el estado actual queda intacto. Después el estado se sustituye según se lee (toda referencia debe caer dentro de la imagen) y la suma se comprueba al final; si algo falla, la memoria se reinicia como tras `(NEW)` y dice `ERR: corrupt image; memory reset`.
 
-**Límites.** Un error de escritura a mitad de un `SAVE` deja un fichero incompleto (el anterior ya se había sustituido). La escritura de `SAVE` y el canal de errores del DOS se probaron **solo en un emulador**: no en una 1541 real ni todavía en el hardware real de un C64 Ultimate. `DIR`, `SAVE` y `RESTORE` pueden ejecutarse dentro de un `LOAD`: el fichero que se está cargando sigue abierto.
+**Límites.** Un error de escritura a mitad de un `SAVE` deja un fichero incompleto (el anterior ya se había sustituido). La escritura de `SAVE` y el canal de errores del DOS se probaron **solo en un emulador**: no en una 1541 real ni todavía en el hardware real de un C64 Ultimate. `DIR` y `SAVE` pueden ejecutarse dentro de un `LOAD`: el cargador cierra su fichero, hace la operación, lo reabre y salta lo que ya había leído, así que cada llamada tarda más cuanto más avanzado está el fichero (un `RESTORE` ahí da su error de «solo en el prompt» y la carga continúa). Si no puede reabrirlo (se ha cambiado el disco), dice `ERR: disk error` y el resto del fichero no se evalúa.
 
 `STRCAT` acepta cadenas, símbolos, enteros y racionales (`(STRCAT "a" 1/2)` da `"a1/2"`). **No acepta flotantes**: da `ERR: expected symbol/str`.
 

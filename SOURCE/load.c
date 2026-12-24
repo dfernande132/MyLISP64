@@ -1,4 +1,4 @@
-#include <stdio.h>
+#include <stddef.h>
 #include "load.h"
 #include "fileio.h"
 
@@ -89,9 +89,9 @@ void DoLoad(const char *nombre) {
     errorFlagPrevio = ErrorFlag;
 
     INK(COLOR_INSTRUC);
-    fputs_ascii(MSG_CARGANDO, stdout);
-    fputs_ascii(nombre_disco, stdout);
-    putchar('\n');
+    fputs_ascii(MSG_CARGANDO);
+    fputs_ascii(nombre_disco);
+    con_putchar('\n');
     INK(COLOR_ENTRADA);
 
     /* El bucle es el del REPL (main.c): llama a parser_init() y comprueba
@@ -172,7 +172,7 @@ void DoLoad(const char *nombre) {
                 (void)PT0;
                 INK(COLOR_RESULTADO);
                 PrintExpr(valor);
-                putchar('\n');
+                con_putchar('\n');
                 PT1(perfil_print);
                 INK(COLOR_ENTRADA);
             }
@@ -200,7 +200,7 @@ void DoLoad(const char *nombre) {
     }
 
     INK(COLOR_INSTRUC);
-    fputs_ascii(MSG_CARGA_COMPLETADA, stdout);
-    putchar('\n');
+    fputs_ascii(MSG_CARGA_COMPLETADA);
+    con_putchar('\n');
     INK(COLOR_ENTRADA);
 }

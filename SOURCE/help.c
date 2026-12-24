@@ -1,4 +1,4 @@
-#include <stdio.h>
+#include "consola.h"
 #include "help.h"
 #include "fileio.h"
 #include "colors.h"
@@ -112,15 +112,15 @@ int volcar_fichero(const char *nombre, int paginar) {
                      * y el editor de pantalla cambia de estado lo menos
                      * posible. */
                     if (!inverso) {
-                        putchar((char)PETSCII_RVS_ON);
+                        con_putchar((char)PETSCII_RVS_ON);
                         inverso = 1;
                     }
-                    putchar(' ');
+                    con_putchar(' ');
                     i++;
                     continue;
                 }
                 if (inverso) {
-                    putchar((char)PETSCII_RVS_OFF);
+                    con_putchar((char)PETSCII_RVS_OFF);
                     inverso = 0;
                 }
                 if (linea[i] == MARCA_ACENTO) {
@@ -129,26 +129,26 @@ int volcar_fichero(const char *nombre, int paginar) {
                     continue;
                 }
             }
-            putchar(ascii_a_petscii_pantalla(linea[i]));
+            con_putchar(ascii_a_petscii_pantalla(linea[i]));
             i++;
         }
 
         if (inverso) {
-            putchar((char)PETSCII_RVS_OFF);
+            con_putchar((char)PETSCII_RVS_OFF);
         }
         if (marcada) {
             INK(COLOR_ENTRADA);
         }
-        putchar('\n');
+        con_putchar('\n');
 
         if (paginar) {
             en_pantalla++;
             if (en_pantalla >= LINEAS_POR_PANTALLA) {
                 INK(COLOR_INSTRUC);
-                fputs_ascii(MSG_PULSA_TECLA, stdout);
+                fputs_ascii(MSG_PULSA_TECLA);
                 INK(COLOR_ENTRADA);
                 esperar_tecla();
-                putchar('\n');
+                con_putchar('\n');
                 en_pantalla = 0;
             }
         }
@@ -159,16 +159,16 @@ int volcar_fichero(const char *nombre, int paginar) {
 }
 
 void help_mostrar(void) {
-    putchar('\n');
+    con_putchar('\n');
 
     if (!volcar_fichero(HELP_FICHERO, 1)) {
         /* Sin fichero no se inventa nada: se dice cual falta y ya esta.
          * Una ayuda reducida compilada seria volver a meter en la ventana
          * justo lo que este mecanismo saca de ella. */
         INK(COLOR_ERROR);
-        fputs_ascii(MSG_FICHERO_NO_ENCONTRADO, stdout);
-        fputs_ascii(HELP_FICHERO, stdout);
-        putchar('\n');
+        fputs_ascii(MSG_FICHERO_NO_ENCONTRADO);
+        fputs_ascii(HELP_FICHERO);
+        con_putchar('\n');
         INK(COLOR_ENTRADA);
     }
 }

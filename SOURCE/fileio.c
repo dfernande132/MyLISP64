@@ -54,10 +54,15 @@ typedef void          (*kernal_salida_t)(unsigned char);
  * reservada para LOAD y la 1 para SAVE, cualquier otra (2-14) abre un
  * canal de datos normal. */
 #define FICHERO_LOGICO_BASE 2
-#define FICHERO_LOGICO_ANIDADO 4
 #define DIRECCION_SECUNDARIA 2
 
-static unsigned char logico = FICHERO_LOGICO_BASE;   /* fichero logico del lector actual */
+static const unsigned char logico = FICHERO_LOGICO_BASE;
+/* Para reabrir el fichero de un LOAD tras un SAVE o un DIR (ver
+ * fichero_apilar): nombre y bytes ya consumidos. posicion es de 16 bits: un
+ * LOAD de mas de 65535 bytes no se podria retomar. */
+#define LARGO_NOMBRE 64     /* MAXSTRLEN + 1 */
+static char nombre_abierto[LARGO_NOMBRE];
+static unsigned int posicion = 0;
 static unsigned char estado_ultimo = 0;
 static int hay_fichero_abierto = 0;
 static int agotado = 0;   /* 1 tras la lectura que devolvio el ultimo byte */
@@ -148,6 +153,8 @@ int fichero_abrir_sec(const char *nombre, unsigned char dispositivo,
 }
 
 int fichero_abrir(const char *nombre, unsigned char dispositivo) {
+    strcpy(nombre_abierto, nombre);   /* load.c y help.c: 63 como mucho */
+    posicion = 0;
     return fichero_abrir_sec(nombre, dispositivo, DIRECCION_SECUNDARIA);
 }
 
@@ -192,6 +199,7 @@ static int leer_linea_real(char *destino, int max) {
     if (hay_byte_adelantado) {
         hay_byte_adelantado = 0;
         c = byte_adelantado;
+        posicion++;
         if (c == 10 || c == 13) {
             destino[0] = '\0';
             return 1;
@@ -216,6 +224,7 @@ static int leer_linea_real(char *destino, int max) {
                     break;
                 }
 
+                posicion++;
                 if (c == 10 || c == 13) {
                     /* CR+LF se resuelve solo: el LF siguiente abre una
                      * linea vacia que entrada_multilinea.c ignora. */
@@ -241,39 +250,71 @@ static int leer_linea_real(char *destino, int max) {
     return (fin || j > 0) ? 1 : 0;   /* ultima linea sin salto final */
 }
 
-#pragma clang section text="code_io" rodata="cdata_io"
-
-/* Lector ANIDADO (v1.5). SAVE y DIR pueden ejecutarse DENTRO de un LOAD, que
- * tiene su fichero abierto: leer el directorio con el mismo fichero logico
- * lo cerraria y la carga acabaria en silencio. fichero_apilar() guarda el
- * estado del lector (el fichero del LOAD sigue abierto en el KERNAL) y pasa
- * a otro fichero logico; fichero_desapilar() cierra el anidado y lo
- * restaura. Un solo nivel de anidamiento. */
-static unsigned char pila_logico, pila_estado, pila_byte;
-static int pila_abierto, pila_agotado, pila_hay_byte;
+/* SAVE y DIR dentro de un LOAD. En la 1581, leer "$" con otro fichero
+ * abierto corta el LOAD, asi que no se deja abierto: fichero_apilar() cierra
+ * el del LOAD y fichero_desapilar() lo reabre y salta lo ya leido. No hay
+ * ningun byte a medias: se suspende entre dos lineas. Va en "program" y no en
+ * code_io, donde queda poco sitio. */
+static unsigned char suspendido;    /* 0 no habia, 1 reabrir, 2 ya agotado */
 
 void fichero_apilar(void) {
-    pila_logico = logico;
-    pila_estado = estado_ultimo;
-    pila_byte = byte_adelantado;
-    pila_abierto = hay_fichero_abierto;
-    pila_agotado = agotado;
-    pila_hay_byte = hay_byte_adelantado;
-    logico = FICHERO_LOGICO_ANIDADO;
-    hay_fichero_abierto = 0;
-    agotado = 0;
-    hay_byte_adelantado = 0;
+    suspendido = 0;
+    if (hay_fichero_abierto) {
+        suspendido = (agotado && !hay_byte_adelantado) ? 2 : 1;
+        fichero_cerrar();
+    }
 }
 
-void fichero_desapilar(void) {
-    fichero_cerrar();   /* el anidado */
-    logico = pila_logico;
-    estado_ultimo = pila_estado;
-    byte_adelantado = pila_byte;
-    hay_fichero_abierto = pila_abierto;
-    agotado = pila_agotado;
-    hay_byte_adelantado = pila_hay_byte;
+/* Tira 'n' bytes del fichero recien reabierto, con un solo CHKIN: a trozos,
+ * cada cambio de sentido del bus cuesta mas que los datos. 0 si no llega. */
+static int saltar(unsigned int n) {
+    if (n != 0 && hay_byte_adelantado) {
+        hay_byte_adelantado = 0;
+        n--;
+    }
+    if (n == 0) {
+        return 1;
+    }
+    if (__kernel_call_failed(__chkin(logico))) {
+        KERNAL_CLRCHN();
+        return 0;
+    }
+    while (n != 0) {
+        KERNAL_CHRIN();
+        estado_ultimo = KERNAL_READST();
+        if (estado_ultimo & (ST_ERROR_LECTURA | ST_DISPOSITIVO_AUSENTE)) {
+            break;
+        }
+        n--;
+        if (estado_ultimo & ST_EOF) {
+            agotado = 1;
+            break;
+        }
+    }
+    KERNAL_CLRCHN();
+    return n == 0;
 }
+
+int fichero_desapilar(void) {
+    fichero_cerrar();   /* el anidado */
+    if (suspendido == 1) {
+        if (fichero_abrir_sec(nombre_abierto, FICHERO_DISPOSITIVO_DISCO,
+                              DIRECCION_SECUNDARIA) && saltar(posicion)) {
+            return 1;
+        }
+        hay_fichero_abierto = 1;    /* el LOAD acaba aqui */
+        hay_byte_adelantado = 0;
+        agotado = 1;
+        return 0;
+    }
+    if (suspendido == 2) {
+        hay_fichero_abierto = 1;
+        agotado = 1;
+    }
+    return 1;
+}
+
+#pragma clang section text="code_io" rodata="cdata_io"
 
 /* v1.5. Lectura de bytes sin interpretar. Misma mecanica que
  * leer_linea_real(): primero el byte de la sonda, luego un solo CHKIN para
@@ -350,25 +391,46 @@ int fichero_escribir(const unsigned char *origen, unsigned int n) {
     return (st & (ST_DISPOSITIVO_AUSENTE | 0x03)) == 0;
 }
 
+static unsigned char canal_errores_abierto = 0;
+
+/* Al salir del interprete: el canal de errores se deja abierto durante la
+ * sesion (ver fichero_escribir_cerrar) y se cierra aqui. */
+void fichero_fin(void) {
+    if (canal_errores_abierto) {
+        KERNAL_CLOSE(CANAL_ERRORES);
+        canal_errores_abierto = 0;
+    }
+}
+
 int fichero_escribir_cerrar(void) {
     unsigned char d0, d1;
     int ok = 0;
 
     KERNAL_CLOSE(ESCRITURA_LOGICO);
 
-    /* Canal de errores del DOS: "00, OK,00,00" -- dos digitos, coma. */
-    __set_logical_file(CANAL_ERRORES, FICHERO_DISPOSITIVO_DISCO, CANAL_ERRORES);
-    __set_filename("", 0);
-    if (!__kernel_call_failed(KERNAL_OPEN()) &&
+    /* Canal de errores del DOS: "00, OK,00,00". Se abre UNA vez y no se
+     * cierra: cerrar el 15 cierra en la unidad todos los ficheros, incluido
+     * el de un LOAD en curso. Se lee el mensaje entero, hasta el CR. */
+    if (!canal_errores_abierto) {
+        __set_logical_file(CANAL_ERRORES, FICHERO_DISPOSITIVO_DISCO, CANAL_ERRORES);
+        __set_filename("", 0);
+        if (__kernel_call_failed(KERNAL_OPEN())) {
+            /* un OPEN fallido deja la entrada en la tabla del KERNAL */
+            KERNAL_CLOSE(CANAL_ERRORES);
+        } else {
+            canal_errores_abierto = 1;
+        }
+    }
+    if (canal_errores_abierto &&
         !__kernel_call_failed(__chkin(CANAL_ERRORES))) {
         d0 = KERNAL_CHRIN();
-        d1 = KERNAL_CHRIN();
-        (void)d1;
         /* codigos 00-19 son informativos; 20 en adelante, error */
         ok = (d0 == '0' || d0 == '1');
+        do {
+            d1 = KERNAL_CHRIN();
+        } while (d1 != 13 && KERNAL_READST() == 0);
     }
     KERNAL_CLRCHN();
-    KERNAL_CLOSE(CANAL_ERRORES);
     return ok;
 }
 

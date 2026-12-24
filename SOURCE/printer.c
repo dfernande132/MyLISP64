@@ -1,4 +1,4 @@
-#include <stdio.h>
+#include "consola.h"
 #include "printer.h"
 #include "numprint.h"
 #include "petscii_display.h"
@@ -20,7 +20,7 @@ void PrintExpr(CellIdx idx) {
 
     if (profundidad >= PROFUNDIDAD_MAXIMA_PRINT) {
         /* Sin letras: el flag PETSCII no toca estos caracteres. */
-        fputs_ascii("...", stdout);
+        fputs_ascii("...");
         return;
     }
     profundidad++;
@@ -30,19 +30,19 @@ void PrintExpr(CellIdx idx) {
 
     switch (GetTag(idx)) {
         case TNIL:
-            fputs_ascii("NIL", stdout);
+            fputs_ascii("NIL");
             break;
 
         case TSYM:
             SymtabGet(GetSymIdx(idx), nombre);
-            fputs_ascii(nombre, stdout);
+            fputs_ascii(nombre);
             break;
 
         case TSTRING:
             StrtabGet(GetStrIdx(idx), texto);
-            putchar('"');
-            fputs_ascii(texto, stdout);
-            putchar('"');
+            con_putchar('"');
+            fputs_ascii(texto);
+            con_putchar('"');
             break;
 
         case TINT:
@@ -54,7 +54,7 @@ void PrintExpr(CellIdx idx) {
             numcell = GetCar(inner);
             dencell = GetCdr(inner);
             print_dec(GetIntValue(numcell));
-            putchar('/');
+            con_putchar('/');
             print_dec(GetIntValue(dencell));
             break;
 
@@ -64,27 +64,27 @@ void PrintExpr(CellIdx idx) {
             break;
 
         case TPAIR:
-            putchar('(');
+            con_putchar('(');
             PrintExpr(GetCar(idx));
             idx = GetCdr(idx);
             /* Sobre el CDR se avanza en BUCLE, no recursando: una lista
              * de 500 elementos cuesta un solo nivel de profundidad. */
             while (GetTag(idx) == TPAIR) {
-                putchar(' ');
+                con_putchar(' ');
                 PrintExpr(GetCar(idx));
                 idx = GetCdr(idx);
             }
             if (GetTag(idx) != TNIL) {
-                putchar(' ');
-                putchar('.');
-                putchar(' ');
+                con_putchar(' ');
+                con_putchar('.');
+                con_putchar(' ');
                 PrintExpr(idx);
             }
-            putchar(')');
+            con_putchar(')');
             break;
 
         default:
-            putchar('?');
+            con_putchar('?');
             break;
     }
 

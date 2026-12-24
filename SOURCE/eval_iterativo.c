@@ -1,4 +1,4 @@
-#include <stdio.h>
+#include <string.h>
 #include "errores.h"
 #include "eval_iterativo.h"
 #include "pila_tareas.h"
@@ -52,25 +52,20 @@ static const char *ValidarCondLet(int esLet, CellIdx l) {
 static unsigned int cacheSimbolos[SIM_COUNT];
 static int cacheSimbolosListo = 0;
 
+/* Nombres separados por '\0', en el orden de los SIM_* (que es tambien el
+ * orden en que se internan la primera vez que hace falta uno). */
+static const char NOMBRES_ESPECIALES[] =
+    "IF\0QUOTE\0LAMBDA\0DEFUN\0STATUS\0CLEAN\0NEW\0SYMBOLS\0"
+    "LET\0PROGN\0AND\0OR\0COND\0DEFINE\0T\0NIL\0LOAD";
+
 static unsigned int Simbolo(int cual) {
     if (!cacheSimbolosListo) {
-        cacheSimbolos[SIM_IF]      = InternSym("IF");
-        cacheSimbolos[SIM_QUOTE]   = InternSym("QUOTE");
-        cacheSimbolos[SIM_LAMBDA]  = InternSym("LAMBDA");
-        cacheSimbolos[SIM_DEFUN]   = InternSym("DEFUN");
-        cacheSimbolos[SIM_STATUS]  = InternSym("STATUS");
-        cacheSimbolos[SIM_CLEAN]   = InternSym("CLEAN");
-        cacheSimbolos[SIM_NEW]     = InternSym("NEW");
-        cacheSimbolos[SIM_SYMBOLS] = InternSym("SYMBOLS");
-        cacheSimbolos[SIM_LET]     = InternSym("LET");
-        cacheSimbolos[SIM_PROGN]   = InternSym("PROGN");
-        cacheSimbolos[SIM_AND]     = InternSym("AND");
-        cacheSimbolos[SIM_OR]      = InternSym("OR");
-        cacheSimbolos[SIM_COND]    = InternSym("COND");
-        cacheSimbolos[SIM_DEFINE]  = InternSym("DEFINE");
-        cacheSimbolos[SIM_T]       = InternSym("T");
-        cacheSimbolos[SIM_NILSYM]  = InternSym("NIL");
-        cacheSimbolos[SIM_LOAD]    = InternSym("LOAD");
+        const char *n = NOMBRES_ESPECIALES;
+        int i;
+        for (i = 0; i < SIM_COUNT; i++) {
+            cacheSimbolos[i] = InternSym(n);
+            n += strlen(n) + 1;
+        }
         cacheSimbolosListo = 1;
     }
     return cacheSimbolos[cual];

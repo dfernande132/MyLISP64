@@ -1,14 +1,13 @@
 #ifndef PETSCII_DISPLAY_H
 #define PETSCII_DISPLAY_H
 
-#include <stdio.h>
 
 /* =========================================================================
  * MyLISP64 - Traduccion ASCII -> pantalla
  * =========================================================================
  * Texto de tiempo de ejecucion (nombres de simbolo, contenido de strings
  * recuperados del heap) es ASCII real; esta traduccion lo convierte a lo
- * que hay que escribir con putchar() para que el juego de caracteres
+ * que hay que escribir con con_putchar() para que el juego de caracteres
  * mayusculas/minusculas del C64 lo dibuje como el caracter correcto.
  *
  * ascii_a_petscii_pantalla() es la operacion INVERSA de
@@ -25,7 +24,7 @@ char ascii_a_petscii_pantalla(char c);
  * antes de mostrarlo. Se usa para TODO texto que sale por pantalla: los
  * literales del codigo fuente son ASCII real y se traducen aqui, una sola
  * vez, en tiempo de ejecucion. */
-void fputs_ascii(const char *s, FILE *out);
+void fputs_ascii(const char *s);
 
 /* -------------------------------------------------------------------------
  * Elige el juego de caracteres mayusculas/minusculas del C64. Es la otra

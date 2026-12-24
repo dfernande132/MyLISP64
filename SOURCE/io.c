@@ -1,5 +1,4 @@
 #include <string.h>
-#include <stdio.h>
 #include "io.h"
 #include "fileio.h"
 #include "heap_ops.h"
@@ -107,16 +106,16 @@ static int abrir_io(const char *nombre, unsigned char secundaria) {
 
 static void anunciar(const char *msg, const char *nombre) {
     INK(COLOR_INSTRUC);
-    fputs_ascii(msg, stdout);
-    fputs_ascii(nombre, stdout);
-    putchar('\n');
+    fputs_ascii(msg);
+    fputs_ascii(nombre);
+    con_putchar('\n');
     INK(COLOR_ENTRADA);
 }
 
 static void hecho(void) {
     INK(COLOR_INSTRUC);
-    fputs_ascii(MSG_IO_HECHO, stdout);
-    putchar('\n');
+    fputs_ascii(MSG_IO_HECHO);
+    con_putchar('\n');
     INK(COLOR_ENTRADA);
 }
 
@@ -142,7 +141,7 @@ static void imprimir_num(unsigned int v) {
         b[--i] = (char)('0' + v % 10);
         v = v / 10;
     } while (v != 0);
-    fputs_ascii(b + i, stdout);
+    fputs_ascii(b + i);
 }
 
 /* Recorre el directorio. 'mostrar' = pintar los .LSP y .MLS. Devuelve 0 si
@@ -187,18 +186,18 @@ static int dir_recorrer(int mostrar, unsigned int *libres) {
         } else if (mostrar && n >= 4 &&
                    (strcmp(nombre + n - 4, ".LSP") == 0 ||
                     strcmp(nombre + n - 4, ".MLS") == 0)) {
-            fputs_ascii(nombre, stdout);
-            for (i = n; i < IO_NOMBRE_MAX + 2; i++) putchar(' ');
+            fputs_ascii(nombre);
+            for (i = n; i < IO_NOMBRE_MAX + 2; i++) con_putchar(' ');
             imprimir_num(bloques);
-            putchar('\n');
+            con_putchar('\n');
         }
         if (c < 0) break;
     }
-    fichero_desapilar();
+    if (!fichero_desapilar()) return 0;
     if (mostrar) {
         imprimir_num(*libres);
-        fputs_ascii(MSG_DIR_LIBRES, stdout);
-        putchar('\n');
+        fputs_ascii(MSG_DIR_LIBRES);
+        con_putchar('\n');
         INK(COLOR_ENTRADA);
     }
     return 1;

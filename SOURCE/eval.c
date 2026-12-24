@@ -1,4 +1,4 @@
-#include <stdio.h>
+#include "consola.h"
 #include "petscii_display.h"
 #include "reu.h"
 #include "errores.h"
@@ -23,30 +23,25 @@ int EvalError = 0;
 CellIdx GlobalEnv;
 CellIdx T_CELL;
 
-static unsigned int SYM_T;
-static unsigned int SYM_PLUS, SYM_MINUS, SYM_TIMES, SYM_DIVIDE;
-static unsigned int SYM_EQUALS, SYM_LT, SYM_GT, SYM_LE, SYM_GE;
-/* Grupo A: primitivas de listas */
-static unsigned int SYM_CAR, SYM_CDR, SYM_CONS, SYM_ATOM, SYM_EQ, SYM_NOT;
-static unsigned int SYM_LIST, SYM_APPEND, SYM_EQUAL, SYM_NULL;
-static unsigned int SYM_EVAL;
-/* Grupo B: predicados de tipo */
-static unsigned int SYM_NUMBERP, SYM_SYMBOLP, SYM_LISTP;
-/* Grupo D: entrada/salida */
-static unsigned int SYM_PRINT, SYM_DISPLAY, SYM_NEWLINE;
-unsigned int SYM_VOID;   /* no static: repl.c/load.c necesitan comprobarlo */
-/* Grupo F: aritmetica que falta */
-static unsigned int SYM_DIV, SYM_MOD;
-/* Grupo E: strings/simbolos */
-static unsigned int SYM_SYMNAME, SYM_STRLT, SYM_STRCAT;
-/* v1.5 */
-static unsigned int SYM_RANDOM, SYM_SEED, SYM_READ, SYM_READLINE;
-unsigned int SYM_DIR, SYM_SAVE, SYM_RESTORE;   /* no static: los usa io.c */
 /* NOTA: SYM_IF/COND/DEFINE/LAMBDA/LOAD/AND/OR/PROGN/LET/DEFUN/STATUS/
    CLEAN/NEW/SYMBOLS ya NO se declaran aqui -- solo los usaba la
    maquinaria recursiva de formas especiales, ahora borrada porque
    EvalIterativo (eval_iterativo.c) la reimplementa por su cuenta,
    LOAD incluido, con su propio cache de simbolos. */
+
+/* Nombres en orden de internado, separados por '\0'. QUOTE (el 0) lo
+ * interna parser_init(); a partir de ahi, el indice de cada uno es el del
+ * enum de eval.h. Cambiar este orden invalida las imagenes de SAVE. */
+static const char NOMBRES_INICIALES[] =
+    "T\0NIL\0"
+    "+\0-\0*\0/\0=\0<\0>\0<=\0>=\0"
+    "CAR\0CDR\0CONS\0ATOM\0EQ\0NOT\0LIST\0APPEND\0EQUAL\0NULL\0"
+    "EVAL\0"
+    "NUMBERP\0SYMBOLP\0LISTP\0"
+    "PRINT\0DISPLAY\0NEWLINE\0VOID\0"
+    "DIV\0MOD\0"
+    "SYMNAME\0STR<\0STRCAT\0"
+    "RANDOM\0SEED\0READ\0READ-LINE\0DIR\0SAVE\0RESTORE\0";
 
 CellIdx EvalStatus(void);
 CellIdx EvalClean(void);
@@ -98,56 +93,12 @@ void eval_init(void) {
                                 imprescindible tras (NEW), que reinterna
                                 todo desde cero con indices distintos */
 
-    SYM_T      = InternSym("T");
-    InternSym("NIL");   /* NIL tiene que estar internado aunque no se guarde su indice */
-
-    SYM_PLUS   = InternSym("+");
-    SYM_MINUS  = InternSym("-");
-    SYM_TIMES  = InternSym("*");
-    SYM_DIVIDE = InternSym("/");
-    SYM_EQUALS = InternSym("=");
-    SYM_LT     = InternSym("<");
-    SYM_GT     = InternSym(">");
-    SYM_LE     = InternSym("<=");
-    SYM_GE     = InternSym(">=");
-
-    SYM_CAR    = InternSym("CAR");
-    SYM_CDR    = InternSym("CDR");
-    SYM_CONS   = InternSym("CONS");
-    SYM_ATOM   = InternSym("ATOM");
-    SYM_EQ     = InternSym("EQ");
-    SYM_NOT    = InternSym("NOT");
-    SYM_LIST   = InternSym("LIST");
-    SYM_APPEND = InternSym("APPEND");
-    SYM_EQUAL  = InternSym("EQUAL");
-    SYM_NULL   = InternSym("NULL");
-
-    SYM_EVAL   = InternSym("EVAL");
-
-    SYM_NUMBERP = InternSym("NUMBERP");
-    SYM_SYMBOLP = InternSym("SYMBOLP");
-    SYM_LISTP   = InternSym("LISTP");
-
-    SYM_PRINT   = InternSym("PRINT");
-    SYM_DISPLAY = InternSym("DISPLAY");
-    SYM_NEWLINE = InternSym("NEWLINE");
-    SYM_VOID    = InternSym("VOID");
-
-    SYM_DIV = InternSym("DIV");
-    SYM_MOD = InternSym("MOD");
-
-    SYM_SYMNAME = InternSym("SYMNAME");
-    SYM_STRLT   = InternSym("STR<");
-    SYM_STRCAT  = InternSym("STRCAT");
-
-    /* v1.5. READ-LINE son 9 letras: caben en SYMLEN (15). */
-    SYM_RANDOM   = InternSym("RANDOM");
-    SYM_SEED     = InternSym("SEED");
-    SYM_READ     = InternSym("READ");
-    SYM_READLINE = InternSym("READ-LINE");
-    SYM_DIR      = InternSym("DIR");
-    SYM_SAVE     = InternSym("SAVE");
-    SYM_RESTORE  = InternSym("RESTORE");
+    {
+        const char *n;
+        for (n = NOMBRES_INICIALES; *n != '\0'; n += strlen(n) + 1) {
+            InternSym(n);
+        }
+    }
 
     T_CELL = MakeSym(SYM_T);
 
@@ -255,13 +206,13 @@ static unsigned long celdas_vivas(void) {
  * el GC automatico es mudo, pero (CLEAN) lo pide el usuario a proposito
  * y quiere ver el resultado. */
 static void mostrar_clean(const char *etiqueta) {
-    fputs_ascii(etiqueta, stdout);
+    fputs_ascii(etiqueta);
     print_udec(celdas_vivas());
-    fputs_ascii(MSG_CLEAN_CELDAS, stdout);
+    fputs_ascii(MSG_CLEAN_CELDAS);
     print_dec(LiveUsagePercent());
-    fputs_ascii("%) nstrs=", stdout);
+    fputs_ascii("%) nstrs=");
     print_udec((unsigned long)nstrs);
-    putchar('\n');
+    con_putchar('\n');
 }
 
 /* 1.1: los comandos que imprimen ellos mismos (STATUS, CLEAN, NEW,
@@ -274,95 +225,95 @@ static void mostrar_clean(const char *etiqueta) {
 CellIdx EvalStatus(void) {
     INK(COLOR_INSTRUC);
 
-    fputs_ascii(MSG_STATUS_HEAP, stdout);
+    fputs_ascii(MSG_STATUS_HEAP);
     print_udec((unsigned long)HeapNextFree());
-    putchar('/');
+    con_putchar('/');
     print_udec((unsigned long)MAXCELL);
-    fputs_ascii(" (", stdout);
+    fputs_ascii(" (");
     print_dec(LiveUsagePercent());
-    fputs_ascii(MSG_STATUS_VIVAS, stdout);
+    fputs_ascii(MSG_STATUS_VIVAS);
     print_udec(celdas_vivas());
-    fputs_ascii(")", stdout);
-    putchar('\n');
+    fputs_ascii(")");
+    con_putchar('\n');
 
-    fputs_ascii(MSG_STATUS_SIMBOLOS, stdout);
+    fputs_ascii(MSG_STATUS_SIMBOLOS);
     print_udec((unsigned long)nsyms);
-    putchar('/');
+    con_putchar('/');
     print_udec((unsigned long)MAXSYM);
-    putchar('\n');
+    con_putchar('\n');
 
-    fputs_ascii(MSG_STATUS_STRINGS, stdout);
+    fputs_ascii(MSG_STATUS_STRINGS);
     print_udec((unsigned long)nstrs);
-    putchar('/');
+    con_putchar('/');
     print_udec((unsigned long)MAXSTR);
-    putchar('\n');
+    con_putchar('\n');
 
     /* Velocidad MEDIDA (~0,1 s), no leida: en modo Manual no hay registro. */
-    fputs_ascii(MSG_CPU_ESTADO, stdout);
+    fputs_ascii(MSG_CPU_ESTADO);
     print_udec((unsigned long)cpu_mhz());
-    fputs_ascii(MSG_CPU_MHZ, stdout);
-    putchar('\n');
+    fputs_ascii(MSG_CPU_MHZ);
+    con_putchar('\n');
 
     /* El GC es mudo por decision (ver EvalClean). Esta linea es lo unico
      * que lo hace visible. */
-    fputs_ascii(MSG_STATUS_GC, stdout);
+    fputs_ascii(MSG_STATUS_GC);
     print_udec((unsigned long)GCVeces);
-    fputs_ascii(MSG_STATUS_GC_ULTIMA, stdout);
+    fputs_ascii(MSG_STATUS_GC_ULTIMA);
     print_dec(GCUltimaRecuperadas);
-    putchar('\n');
+    con_putchar('\n');
 
     /* Picos de las CUATRO rutas de profundidad acotada del interprete.
      * Los tres primeros son recursion de C (pila hardware); el cuarto
      * es la pila de tareas en la REU, que no toca la pila de C. Se
      * imprimen juntos porque juntos son la respuesta a "que tope hay
      * que poner", y sueltos no dicen nada. */
-    fputs_ascii(MSG_STATUS_PICOS, stdout);
+    fputs_ascii(MSG_STATUS_PICOS);
     print_udec((unsigned long)ParserPicoSesion);
-    fputs_ascii("/", stdout);
+    fputs_ascii("/");
     print_udec((unsigned long)ParserTope);
-    fputs_ascii(" print ", stdout);
+    fputs_ascii(" print ");
     print_udec((unsigned long)PrinterProfundidadMaxima);
     /* Pantalla de 40 columnas: la linea entera mide ~51 caracteres.
      * Se parte aqui en dos, sin cambiar ni los textos ni el orden. */
-    putchar('\n');
-    fputs_ascii("      ", stdout);
-    fputs_ascii(" eval ", stdout);
+    con_putchar('\n');
+    fputs_ascii("      ");
+    fputs_ascii(" eval ");
     print_udec((unsigned long)EvalProfundidadMaxima);
-    fputs_ascii("/", stdout);
+    fputs_ascii("/");
     print_udec((unsigned long)EvalTope);
-    fputs_ascii(MSG_STATUS_TAREAS, stdout);
+    fputs_ascii(MSG_STATUS_TAREAS);
     print_udec((unsigned long)PilaTareasProfundidadMaxima);
-    fputs_ascii("/", stdout);
+    fputs_ascii("/");
     print_udec((unsigned long)MAX_TAREAS_REU);
-    putchar('\n');
+    con_putchar('\n');
 
 #ifdef PERFIL
     {
         extern unsigned long perfil_disco, perfil_lineas, perfil_fetch,
                              perfil_stash, perfil_gc, perfil_gc_n;
         extern unsigned long perfil_jiffies(void);
-        fputs_ascii("jiffies tot ", stdout); print_udec(perfil_jiffies());
-        fputs_ascii(" disco ", stdout);      print_udec(perfil_disco);
-        fputs_ascii(" gc ", stdout);         print_udec(perfil_gc);
-        putchar('\n');
-        fputs_ascii("lineas ", stdout);      print_udec(perfil_lineas);
-        fputs_ascii(" gc# ", stdout);        print_udec(perfil_gc_n);
-        fputs_ascii(" f/s ", stdout);        print_udec(perfil_fetch);
-        fputs_ascii("/", stdout);            print_udec(perfil_stash);
-        putchar('\n');
+        fputs_ascii("jiffies tot "); print_udec(perfil_jiffies());
+        fputs_ascii(" disco ");      print_udec(perfil_disco);
+        fputs_ascii(" gc ");         print_udec(perfil_gc);
+        con_putchar('\n');
+        fputs_ascii("lineas ");      print_udec(perfil_lineas);
+        fputs_ascii(" gc# ");        print_udec(perfil_gc_n);
+        fputs_ascii(" f/s ");        print_udec(perfil_fetch);
+        fputs_ascii("/");            print_udec(perfil_stash);
+        con_putchar('\n');
         {
             extern unsigned long perfil_leer, perfil_parse, perfil_eval,
                                  perfil_print, perfil_gcchk, perfil_lex, perfil_reu;
-            fputs_ascii("lee ", stdout);   print_udec(perfil_leer);
-            fputs_ascii(" par ", stdout);  print_udec(perfil_parse);
-            fputs_ascii(" ev ", stdout);   print_udec(perfil_eval);
-            putchar('\n');
-            fputs_ascii("prt ", stdout);   print_udec(perfil_print);
-            fputs_ascii(" gcq ", stdout);  print_udec(perfil_gcchk);
-            putchar('\n');
-            fputs_ascii("lex ", stdout);   print_udec(perfil_lex);
-            fputs_ascii(" reu ", stdout);  print_udec(perfil_reu);
-            putchar('\n');
+            fputs_ascii("lee ");   print_udec(perfil_leer);
+            fputs_ascii(" par ");  print_udec(perfil_parse);
+            fputs_ascii(" ev ");   print_udec(perfil_eval);
+            con_putchar('\n');
+            fputs_ascii("prt ");   print_udec(perfil_print);
+            fputs_ascii(" gcq ");  print_udec(perfil_gcchk);
+            con_putchar('\n');
+            fputs_ascii("lex ");   print_udec(perfil_lex);
+            fputs_ascii(" reu ");  print_udec(perfil_reu);
+            con_putchar('\n');
         }
     }
 #endif
@@ -427,7 +378,7 @@ CellIdx EvalNew(void) {
     char confirm[16];
 
     INK(COLOR_INSTRUC);
-    fputs_ascii(MSG_NEW_CONFIRMAR, stdout);
+    fputs_ascii(MSG_NEW_CONFIRMAR);
     /* La respuesta la escribe el usuario: su tinta, no la del programa. */
     INK(COLOR_ENTRADA);
     /* leer_linea() (input.c) en vez de fgets(): fgets acaba en CHRIN,
@@ -438,13 +389,13 @@ CellIdx EvalNew(void) {
     if (confirm[0] == 's' || confirm[0] == 'S' ||
         confirm[0] == 'y' || confirm[0] == 'Y') {
         INK(COLOR_INSTRUC);
-        fputs_ascii(MSG_NEW_REINICIANDO, stdout);
-        putchar('\n');
+        fputs_ascii(MSG_NEW_REINICIANDO);
+        con_putchar('\n');
         EvalReiniciar();
     } else {
         INK(COLOR_INSTRUC);
-        fputs_ascii(MSG_NEW_CANCELADO, stdout);
-        putchar('\n');
+        fputs_ascii(MSG_NEW_CANCELADO);
+        con_putchar('\n');
     }
     INK(COLOR_ENTRADA);
     return MakeSym(SYM_VOID);
@@ -464,8 +415,8 @@ CellIdx EvalSymbols(void) {
         symcell = GetCar(binding);
         if (GetTag(symcell) == TSYM) {
             SymtabGet(GetSymIdx(symcell), nombre);
-            fputs_ascii(nombre, stdout);
-            putchar('\n');
+            fputs_ascii(nombre);
+            con_putchar('\n');
         }
         frame = GetCdr(frame);
     }
@@ -498,7 +449,7 @@ extern int leer_teclado(char *destino, int max);
 
 static void read_anunciar(int continuando) {
     INK(COLOR_PROMPT);
-    fputs_ascii(continuando ? MSG_PROMPT_CONTINUA : MSG_PROMPT_READ, stdout);
+    fputs_ascii(continuando ? MSG_PROMPT_CONTINUA : MSG_PROMPT_READ);
     INK(COLOR_ENTRADA);
 }
 
@@ -555,20 +506,10 @@ static CellIdx LineaALista(const char *linea) {
 }
 
 int EsBuiltin(unsigned int sym) {
-    return sym == SYM_PLUS || sym == SYM_MINUS || sym == SYM_TIMES ||
-           sym == SYM_DIVIDE || sym == SYM_EQUALS || sym == SYM_LT ||
-           sym == SYM_GT || sym == SYM_LE || sym == SYM_GE ||
-           sym == SYM_CAR || sym == SYM_CDR || sym == SYM_CONS ||
-           sym == SYM_ATOM || sym == SYM_EQ || sym == SYM_NOT ||
-           sym == SYM_LIST || sym == SYM_APPEND || sym == SYM_EQUAL ||
-           sym == SYM_NULL || sym == SYM_EVAL ||
-           sym == SYM_NUMBERP || sym == SYM_SYMBOLP || sym == SYM_LISTP ||
-           sym == SYM_PRINT || sym == SYM_DISPLAY || sym == SYM_NEWLINE ||
-           sym == SYM_DIV || sym == SYM_MOD ||
-           sym == SYM_SYMNAME || sym == SYM_STRLT || sym == SYM_STRCAT ||
-           sym == SYM_RANDOM || sym == SYM_SEED || sym == SYM_READ ||
-           sym == SYM_READLINE || sym == SYM_DIR || sym == SYM_SAVE ||
-           sym == SYM_RESTORE;
+    /* Los builtins van seguidos de + a RESTORE; VOID no lo es. Con sym sin
+     * signo, por debajo de + la resta da la vuelta. */
+    return sym - SYM_PLUS <= SYM_RESTORE - SYM_PLUS &&
+           sym != SYM_VOID;
 }
 
 #define OP_SUMA  0
@@ -877,7 +818,7 @@ CellIdx AplicarBuiltin(unsigned int sym, CellIdx args) {
            trazas de depuracion dentro de recursion */
         INK(COLOR_RESULTADO);
         PrintExpr(GetCar(args));
-        putchar('\n');
+        con_putchar('\n');
         return GetCar(args);
     }
 
@@ -890,7 +831,7 @@ CellIdx AplicarBuiltin(unsigned int sym, CellIdx args) {
         if (GetTag(val) == TSTRING) {
             char texto[MAXSTRLEN + 1];
             StrtabGet(GetStrIdx(val), texto);
-            fputs_ascii(texto, stdout);
+            fputs_ascii(texto);
         } else {
             PrintExpr(val);
         }
@@ -898,7 +839,7 @@ CellIdx AplicarBuiltin(unsigned int sym, CellIdx args) {
     }
 
     if (sym == SYM_NEWLINE) {
-        putchar('\n');
+        con_putchar('\n');
         return MakeSym(SYM_VOID);
     }
 
@@ -1129,29 +1070,27 @@ static char *long_a_texto(long v, char *out) {
 }
 
 static int NodeToStr(CellIdx idx, char *out) {
-    switch (GetTag(idx)) {
-        case TSTRING:
-            StrtabGet(GetStrIdx(idx), out);
-            return 1;
-        case TSYM:
-            SymtabGet(GetSymIdx(idx), out);
-            return 1;
-        case TNIL:
-            strcpy(out, "NIL");
-            return 1;
-        case TINT:
-            long_a_texto(GetIntValue(idx), out);
-            return 1;
-        case TRAT: {
-            CellIdx inner = GetCar(idx);
-            char *p = long_a_texto(GetIntValue(GetCar(inner)), out);
-            *p++ = '/';
-            long_a_texto(GetIntValue(GetCdr(inner)), p);
-            return 1;
-        }
-        default:
-            return 0;
+    /* if en cadena y no switch: era el unico switch que traia la rutina
+     * de biblioteca _ValueSwitch16 y su tabla. */
+    unsigned char tag = GetTag(idx);
+
+    if (tag == TSTRING) {
+        StrtabGet(GetStrIdx(idx), out);
+    } else if (tag == TSYM) {
+        SymtabGet(GetSymIdx(idx), out);
+    } else if (tag == TNIL) {
+        strcpy(out, "NIL");
+    } else if (tag == TINT) {
+        long_a_texto(GetIntValue(idx), out);
+    } else if (tag == TRAT) {
+        CellIdx inner = GetCar(idx);
+        char *p = long_a_texto(GetIntValue(GetCar(inner)), out);
+        *p++ = '/';
+        long_a_texto(GetIntValue(GetCdr(inner)), p);
+    } else {
+        return 0;
     }
+    return 1;
 }
 
 /* ITERATIVA. Una version recursiva gastaria un nivel de C POR CADA

@@ -1,7 +1,7 @@
 #ifndef COLORS_H
 #define COLORS_H
 
-#include <stdio.h>
+#include "consola.h"
 
 /* =========================================================================
  * MyLISP64 - Color de pantalla
@@ -43,12 +43,12 @@
 #define TINTA_AZUL_CLARO    154
 #define TINTA_GRIS_CLARO    155
 
-/* INK(): manda el byte de control de tinta por putchar().
+/* INK(): manda el byte de control de tinta por con_putchar().
  *
  * NO existe PAPER(): el fondo no es un codigo de control, es el registro
  * $D021 del VIC-II, y se pone UNA sola vez al arrancar desde
  * mostrar_inicio() (inicio.c). */
-#define INK(c) putchar((char)(c))
+#define INK(c) con_putchar((char)(c))
 
 /* --- los cuatro roles de MyLISP, mas los del banner --- */
 #define COLOR_ENTRADA     TINTA_BLANCO

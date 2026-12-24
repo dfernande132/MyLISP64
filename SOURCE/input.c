@@ -1,4 +1,4 @@
-#include <stdio.h>
+#include "consola.h"
 #include "input.h"
 
 /* GETIN, rutina del KERNAL de los Commodore desde el PET/C64, en $FFE4.
@@ -37,19 +37,19 @@ size_t leer_linea(char *destino, size_t max) {
              * porque nunca delegamos en el editor de pantalla. */
             if (n > 0) {
                 n--;
-                putchar((char)TECLA_DEL);
+                con_putchar((char)TECLA_DEL);
             }
             continue;
         }
 
         if (n < max) {
             destino[n++] = (char)c;
-            putchar((char)c);
+            con_putchar((char)c);
         }
         /* si el buffer ya esta lleno, la tecla se ignora sin eco */
     }
 
     destino[n] = '\0';
-    putchar('\n'); /* GETIN no hace su propio salto de linea al pulsar RETURN */
+    con_putchar('\n'); /* GETIN no hace su propio salto de linea al pulsar RETURN */
     return n;
 }
