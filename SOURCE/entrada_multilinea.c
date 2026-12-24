@@ -19,6 +19,18 @@ static char buffer_generico[MAXLEN + 1] = "";
 static char entrada_generica[MAXLEN + 1];
 #endif
 
+static unsigned char en_cadena;
+
+/* Corta la linea en el ';' de comentario antes de unirla a las anteriores: si
+ * no, el lexer descartaba tambien las lineas siguientes de la expresion.
+ * en_cadena pasa de linea en linea para no cortar dentro de una cadena. */
+static void cortar_comentario(char *s) {
+    for (; *s; s++) {
+        if (*s == '"') en_cadena ^= 1;
+        else if (*s == ';' && !en_cadena) { *s = '\0'; return; }
+    }
+}
+
 int LeerExpresionCompleta(LectorLinea leer, ComandoDeLinea comando,
                            AnuncioLectura anunciar,
                            ReportarErrorLongitud reportar_error) {
@@ -43,6 +55,9 @@ int LeerExpresionCompleta(LectorLinea leer, ComandoDeLinea comando,
                 continue;           /* ya atendido (HELP): otra linea */
             }
         }
+
+        if (buffer_generico[0] == '\0') en_cadena = 0;
+        cortar_comentario(entrada_generica);
 
         if (buffer_generico[0] == '\0') {
             if ((int)strlen(entrada_generica) > MAXLEN) {

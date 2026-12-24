@@ -199,14 +199,15 @@ was not measured, it says so.
 
 ## Changelog
 
-**v1.5.2** — smaller interpreter and two disk fixes. The C `stdio` library is no longer linked and the built-in
+**v1.5.2** — smaller interpreter, two disk fixes and one in the reader. The C `stdio` library is no longer linked and the built-in
 names and messages are stored more compactly, which frees about 5 KB of the interpreter's own code space; the
 language, its functions and the limits (the LISP heap lives in the REU) are the same, and images saved with
 1.5.1 still restore. Fixed: `SAVE` inside a file being loaded could stop the `LOAD` without any error, and on a
 1581 `DIR` could do the same. A `LOAD` now closes its file around a `DIR` or a `SAVE` and reopens it afterwards,
 so those calls take a little longer inside a file. The `RESTORE` prompt-only message now fits on one line of the
 40-column screen (`ERR: RESTORE only works at the prompt`), and an integer out of range in the source now reads
-`LEX ERR: overflow`.
+`LEX ERR: overflow`. Also fixed: a `;` comment on any line but the last of a multi-line expression discarded
+the rest of the expression, so a `LOAD` reported `Expected )`.
 
 **v1.5.1** — fixes found by an audit of the 1.5 core. The garbage collector could corrupt strings: after a
 collection, a live string could be overwritten by another and read back with the wrong text; strings are now
